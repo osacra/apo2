@@ -1,0 +1,10 @@
+{
+  "/api/health": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.HealthController",
+      "action": "status",
+      "session": { "required": false }
+    }
+  }
+}

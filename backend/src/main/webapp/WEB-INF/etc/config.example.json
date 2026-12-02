@@ -1,0 +1,39 @@
+{
+  "app": {
+    "name": "APO2",
+    "short_name": "APO2",
+    "env": "development",
+    "debug": false,
+    "timezone": "America/Sao_Paulo"
+  },
+  "paths": {
+    "etc": "WEB-INF/etc",
+    "routes": "WEB-INF/etc/routes.json",
+    "storage": "WEB-INF/storage",
+    "uploads": "WEB-INF/storage/uploads",
+    "sql_script": "WEB-INF/etc/script.sql"
+  },
+  "database": {
+    "default": "pgsql",
+    "connections": {
+      "pgsql": {
+        "driver": "pgsql",
+        "host": "127.0.0.1",
+        "port": 5432,
+        "dbname": "apo2",
+        "user": "apo2",
+        "password": ""
+      }
+    }
+  },
+  "security": {
+    "password_pepper": "REPLACE_WITH_A_RANDOM_SECRET_BEFORE_AUTHENTICATION",
+    "bcrypt_cost": 12
+  },
+  "cors": {
+    "default_enable": false,
+    "allowed_origins": [],
+    "allowed_methods": ["GET"],
+    "allowed_headers": ["Content-Type", "Accept"]
+  }
+}

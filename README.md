@@ -4,18 +4,19 @@ Reconstrução do sistema do repositório [`osacra/tcc`](https://github.com/osac
 
 ## Estado atual
 
-- **Fase:** validação do baseline técnico e preparação da primeira prova de integração.
-- **Implementação do TCC:** ainda não iniciada; nenhum módulo de domínio foi migrado.
+- **Fase:** prova de integração HTTP mínima concluída.
+- **Implementação do TCC:** os módulos de domínio ainda não foram migrados.
+- **Endpoint disponível:** `GET /api/health`, implementado sobre `controllers.Controller`, `JsonResponse` e o Router declarativo do ZTF_J2EE.
+- **Validação:** compilação do framework, 65 verificações não relacionadas a banco e smoke test em Tomcat 9.0.124 aprovados.
+- **Segurança desta etapa:** o WAR usa somente a rota APO2 de health; a rota SQL demonstrativa sem sessão responde 404.
 - **Fonte do TCC analisada:** `osacra/tcc`, branch `main`, commit `8991a9e32fcf5bac4a066054f0ef33013063820b`.
-- **Framework de referência:** ZIP `ProjetoExemplo.zip` (ZTF_J2EE), contendo código, README e manual.
-- **Build do framework:** as 34 classes Java compilaram com JDK 21.0.13.1 e Servlet API 4.0.1.
-- **Testes sem banco:** 65 verificações passaram em 7 grupos, executados em cópia temporária.
-- **Banco-alvo:** PostgreSQL. A suíte integral do exemplo não foi executada porque provisiona e modifica MySQL; PostgreSQL e runtime HTTP ainda não foram validados.
+- **Banco-alvo:** PostgreSQL, ainda não conectado nem validado. O smoke test usa perfil `pgsql` apenas para impedir o provisionamento MySQL do exemplo; não executa JDBC.
 
 ## Documentação
 
 - [Análise inicial do TCC, regras, entidades, riscos e matriz de testes](docs/analise-inicial-tcc.md)
-- [Validação de compilação e testes seguros do framework](docs/validacao-framework.md)
+- [Validação compilada e smoke test do framework](docs/validacao-framework.md)
+- [Como compilar e testar o backend Java](backend/README.md)
 
 ## Escopo funcional observado
 
@@ -23,9 +24,8 @@ O TCC atual cobre contas e organizações, papéis, transportadoras, motoristas,
 
 ## Próximos marcos
 
-1. Demonstrar uma rota JSON mínima do framework em runtime HTTP compatível.
-2. Validar acesso JDBC transacional em PostgreSQL isolado, sem usar o provisionador MySQL do exemplo.
-3. Demonstrar a comunicação mínima React/Axios → API Java.
-4. Implementar identidade, autorização e isolamento por organização antes dos cadastros e fluxos de negócio.
+1. Validar uma conexão JDBC e migração mínima em PostgreSQL isolado.
+2. Demonstrar a comunicação React/Axios → API Java.
+3. Implementar identidade, autorização e isolamento por organização antes dos cadastros e fluxos de negócio.
 
-A compilação confirma somente que as classes do exemplo compilam no ambiente testado; não comprova implantação, suporte PostgreSQL ou equivalência funcional com o TCC.
+O endpoint de saúde comprova apenas o fluxo Tomcat → Servlet → Router → resposta JSON. Não comprova PostgreSQL, autenticação, isolamento multiempresa ou equivalência funcional com o TCC.
