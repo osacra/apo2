@@ -170,7 +170,7 @@ O snapshot declara PostgreSQL exclusivo, credenciais por `POSTGRES_*` e usuário
 ### Riscos confirmados/derivados da evidência
 
 - **Compatibilidade do framework:** as classes usadas do ZIP compilaram com JDK 21.0.13.1 e Servlet API 4.0.1; o controller APO2 respondeu HTTP 200 sob Tomcat 9.0.124. O app completo do exemplo não foi implantado e exige validações adicionais.
-- **Banco incompatível por padrão:** provisionador e SQL são MySQL; o perfil PostgreSQL não comprova suporte real. Migrações, tipos, sintaxe e DDL devem ser portados/ensaiados no PostgreSQL (`ProjetoExemplo.zip`, achados fornecidos).
+- **Banco incompatível por padrão:** o provisionador e `script.sql` do exemplo são MySQL. Um probe JDBC do perfil `pgsql` passou em PostgreSQL 16.15, mas não valida provisionamento, migrações, CRUD persistente, pool ou concorrência; portar e ensaiar migrações/DDL em banco limpo continua pendente.
 - **SQL dinâmico:** PreparedStatement protege valores, não identificadores/JOIN/raw concatenados; só permitir identificadores e fragmentos internos por allowlist (`ProjetoExemplo.zip`, achados fornecidos).
 - **Acesso indevido no exemplo:** não reutilizar `/api/consulta-direta` sem sessão, credenciais/pepper de demonstração nem CORS amplo (`ProjetoExemplo.zip`, achados fornecidos).
 - **Concorrência/conexões:** mapa estático com uma Connection por perfil não é pool por requisição e pode conflitar com concorrência/ciclo de vida; selecionar pool real ou integração gerenciada e provar carga/transação (`ProjetoExemplo.zip`, achados fornecidos).
@@ -179,7 +179,7 @@ O snapshot declara PostgreSQL exclusivo, credenciais por `POSTGRES_*` e usuário
 - **Regras/seeds:** sem regras ativas a solicitação falha; provisionamento de novas organizações não está demonstrado. R05 é demonstrativa e código ativo desconhecido falha.
 - **Tempo e utilização:** serviço observado expira por validade final, mas a auditoria aponta que não compara `valida_de` ao agora; definir explicitamente se uso antes do início é permitido. Não há job periódico demonstrado; sem execução do comando, expiração pode atrasar.
 - **Testes e produção:** testes comuns substituem hash por MD5; somente teste `hash_real` prova PBKDF2. Compose é ambiente local com DEBUG/runserver e credenciais hard-coded; não usar como blueprint produtivo.
-- **Evidência incompleta do framework:** README/MANUAL divergem do ZIP em itens de arquivo, caminhos, servlet e drivers. Compilação, 65 asserts não relacionados a banco e uma rota HTTP APO2 passaram; os testes que provisionam/modificam MySQL foram omitidos. JDBC PostgreSQL, integração React e validação de autorização multiempresa ainda não foram demonstrados.
+- **Evidência incompleta do framework:** README/MANUAL divergem do ZIP em itens de arquivo, caminhos, servlet e drivers. Compilação, 65 asserts não relacionados a banco, rota HTTP APO2 e probe JDBC PostgreSQL mínimo passaram; os testes que provisionam/modificam MySQL foram omitidos. Migrações, pool/concorrência, integração React e autorização multiempresa ainda não foram demonstrados.
 
 ### Decisões a registrar antes de fechar o desenho
 
@@ -208,15 +208,15 @@ O snapshot declara PostgreSQL exclusivo, credenciais por `POSTGRES_*` e usuário
 | `DBConnection` compartilha uma conexão estática por perfil, sem pool real por requisição. | Risco de race, transação compartilhada e esgotamento/estado inconsistente. | Substituir por pool ou datasource comprovado, definir aquisição/liberação por operação, isolamento transacional e testes concorrentes. |
 | README/MANUAL não coincidem integralmente com conteúdo do ZIP. | Instruções podem não reproduzir build/implantação. | Auditoria do código extraído, inventário de dependências e smoke test documentado; tratar documento como orientação, não contrato. |
 
-As descrições acima são os achados do ZIP fornecidos; como as auditorias não forneceram caminhos/linhas internos para o framework, não se atribuem referências de linha fictícias. A compilação e a prova HTTP mínima estão registradas em `docs/validacao-framework.md`; compatibilidade funcional não deve ser prometida até demonstrar conexão/CRUD transacional mínimo no PostgreSQL e completar os testes de negócio.
+As descrições acima são os achados do ZIP fornecidos; como as auditorias não forneceram caminhos/linhas internos para o framework, não se atribuem referências de linha fictícias. Compilação, prova HTTP e probe JDBC transacional mínimo estão registradas em `docs/validacao-framework.md`; compatibilidade funcional não deve ser prometida até demonstrar migrações, CRUD persistente, pool/concorrência e completar os testes de negócio.
 
 ## 12. Sequência técnica de fases: primeira integração executável e commits pequenos
 
-Sequência incremental atualizada; os dois primeiros marcos estão concluídos, e os demais ainda não foram iniciados:
+Sequência incremental atualizada; os três marcos técnicos iniciais estão concluídos nos limites descritos, e a implementação funcional ainda não foi iniciada:
 
 1. **Baseline reproduzível — concluído.** Código compilado sem alterações com JDK 21.0.13.1 + Servlet API 4.0.1; 65 asserts sem banco passaram. Os testes de DB que provisionam/modificam MySQL não foram executados.
 2. **Prova HTTP mínima — concluída.** Um controller APO2 que herda de `controllers.Controller` usa Router e `JsonResponse`; Tomcat 9.0.124 respondeu HTTP 200 em `/api/health`, e a rota SQL de demonstração `/api/consulta-direta` respondeu 404. Isso não valida sessão nem PostgreSQL.
-3. **PostgreSQL real.** Validar DataSource/pool e conexão isolada; criar uma migração mínima versionada e executar em banco limpo, sem traduzir todo o schema. Commit isolado e teste de integração em CI.
+3. **Probe JDBC/PostgreSQL — concluído.** `DBConnection.getStaticConnection()` conectou via perfil `pgsql` a PostgreSQL 16.15; prepared statements, leitura e rollback de tabela temporária passaram. Nenhum schema persistente foi criado; pool, concorrência e migração versionada continuam pendentes.
 4. **API React ponta a ponta mínima.** Uma tela React consome endpoint de leitura controlado, com CORS limitado e erro explícito; autenticação/tenant ainda não simulados como segurança de produção. Commit de UI e API claramente delimitado.
 5. **Identidade e tenant.** Implementar usuário/papéis, login/logout/CSRF ou mecanismo API decidido, organização, consulta por tenant e teste de 404 cross-tenant. Não avançar CRUD antes de prova de isolamento no backend e DB.
 6. **Cadastros essenciais.** Migrar organizações/usuários conforme ordem, depois transportadora/motorista/veículo/vínculo; validar normalização, unicidade e integridade. Commits por entidade/constraint, com migrações pequenas e reversíveis quando possível.
@@ -225,8 +225,8 @@ Sequência incremental atualizada; os dois primeiros marcos estão concluídos, 
 9. **Decisão, liberação, revogação, expiração e uso.** Um caso de uso por incremento, com locks/atomicidade e evento; decidir execução periódica e identidade do uso antes de expor rota.
 10. **Hardening e aceite.** Triggers/checks PostgreSQL, matriz completa de rotas/papéis, testes cross-tenant/concorrentes, revisão de segredos/CORS/SQL, testes de jornadas React e documentação de operação. Só declarar compatibilidade funcional após evidências.
 
-Em cada fase: um commit pequeno por intenção, migração e teste juntos; não misturar refatoração do framework, mudança de schema e nova funcionalidade no mesmo commit. Build e rota JSON mínima estão validados; o próximo marco é uma conexão/migração PostgreSQL real em ambiente isolado, antes de avançar ao domínio.
+Em cada fase: um commit pequeno por intenção, migração e teste juntos; não misturar refatoração do framework, mudança de schema e nova funcionalidade no mesmo commit. Build, rota HTTP e probe JDBC transacional mínimo estão validados; antes de persistir regras/dados do domínio, falta definir estratégia de conexão e migrações versionadas e validar schema/CRUD em PostgreSQL isolado.
 
 ## 13. Declaração final de estado
 
-Este relatório é uma matriz inicial fiel às auditorias fornecidas, atualizada com os resultados de validação. **A implementação do domínio do TCC ainda não começou.** O build e a rota health passaram no Tomcat; 65 asserts sem banco também passaram. Os testes que provisionam/modificam MySQL foram omitidos. PostgreSQL, React/Axios, autenticação, isolamento multiempresa e regras do TCC ainda não foram implementados nem validados; não se declara compatibilidade funcional do sistema.
+Este relatório é uma matriz inicial fiel às auditorias fornecidas, atualizada com os resultados de validação. **A implementação do domínio do TCC ainda não começou.** O build, a rota health no Tomcat e o probe JDBC transacional em PostgreSQL 16.15 passaram; 65 asserts sem banco também passaram. Os testes que provisionam/modificam MySQL foram omitidos. Migrações, persistência durável do domínio, React/Axios, autenticação, isolamento multiempresa e regras do TCC ainda não foram implementados nem validados; não se declara compatibilidade funcional do sistema.

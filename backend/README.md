@@ -1,6 +1,6 @@
-# Backend Java — primeira prova de integração
+# Backend Java — provas iniciais de integração
 
-O módulo contém a primeira rota do APO2 baseada no ZTF_J2EE: `GET /api/health`. Ela usa `controllers.Controller`, `JsonResponse` e o Router declarativo do professor. Não acessa banco, não autentica usuários e não representa uma funcionalidade de negócio.
+O módulo contém a primeira rota do APO2 baseada no ZTF_J2EE: `GET /api/health`. Ela usa `controllers.Controller`, `JsonResponse` e o Router declarativo do professor. A rota não acessa banco, não autentica usuários e não representa uma funcionalidade de negócio.
 
 ## Dependências locais
 
@@ -8,6 +8,7 @@ O módulo contém a primeira rota do APO2 baseada no ZTF_J2EE: `GET /api/health`
 - O ZIP ZTF_J2EE disponibilizado pelo professor, extraído localmente. A fonte do framework não é copiada para este repositório público; o build recebe seu caminho por `ZTF_FRAMEWORK_HOME`.
 - Tomcat 9, que implementa Servlet 4 (`javax.servlet`). Tomcat 10 usa outro namespace e não serve para este framework.
 - `curl` e Python 3 para o teste HTTP.
+- PostgreSQL isolado e credenciais de teste locais para o probe JDBC opcional.
 
 ## Compilar
 
@@ -33,8 +34,25 @@ backend/scripts/smoke-http.sh
 
 O teste cria uma instância Tomcat temporária em uma porta livre, implanta o WAR, verifica que `GET /api/health` retorna HTTP 200 e o envelope JSON, e confirma que a rota `/api/consulta-direta` do exemplo responde HTTP 404. Depois encerra o processo e remove os arquivos temporários.
 
-O perfil PostgreSQL na configuração evita que o provisionador do framework abra o caminho de criação de MySQL. Este smoke test **não** abre conexão PostgreSQL nem comprova que o banco funciona.
+## Probe JDBC/PostgreSQL
+
+O teste compila o framework e `PostgresSmokeTest`, configura o perfil `pgsql` com variáveis de ambiente e conecta ao banco indicado. Use exclusivamente um banco isolado de teste:
+
+```sh
+export ZTF_FRAMEWORK_HOME="/caminho/para/ProjetoExemplo"
+export TOMCAT_HOME="/caminho/para/apache-tomcat-9"
+export PGHOST="127.0.0.1"
+export PGPORT="5432"
+export PGDATABASE="apo2_test"
+export PGUSER="apo2_test"
+# Defina PGPASSWORD localmente apenas se o banco isolado exigir senha.
+backend/scripts/test-postgres.sh
+```
+
+O probe cria uma tabela temporária dentro de uma transação, executa INSERT/SELECT parametrizados e confirma que `ROLLBACK` removeu a tabela. Ele não cria ou altera tabelas persistentes. `PGHOST`, `PGPORT`, `PGDATABASE` e `PGUSER` são obrigatórios; `PGPASSWORD` é opcional e não deve ser versionado. Em uma execução isolada com PostgreSQL 16.15, o teste do driver `postgresql-42.7.4.jar` passou.
+
+O caminho testado é `DBConnection.getStaticConnection()` do framework. O construtor legado `new DBConnection()` ainda monta URL e driver MySQL, e o mapa estático mantém uma conexão por perfil, sem pool real por requisição. Portanto, esta prova não valida o provisionador MySQL do exemplo, migrações versionadas, CRUD durável, concorrência ou adequação para produção.
 
 ## Estado
 
-A única rota neste incremento é health/status. O Router do APO2 não herda endpoints SQL de demonstração. Autenticação, autorização multiempresa, persistência PostgreSQL, React e regras do TCC ainda não foram implementados.
+A única rota HTTP neste incremento é health/status. O Router do APO2 não herda endpoints SQL de demonstração. React/Axios, autenticação, autorização multiempresa, persistência do domínio, pool de conexões e regras do TCC ainda não foram implementados.

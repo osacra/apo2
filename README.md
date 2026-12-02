@@ -4,18 +4,18 @@ Reconstrução do sistema do repositório [`osacra/tcc`](https://github.com/osac
 
 ## Estado atual
 
-- **Fase:** prova de integração HTTP mínima concluída.
+- **Marcos técnicos:** baseline do framework, endpoint HTTP e prova mínima de JDBC/PostgreSQL concluídos; migrações e módulos de negócio ainda não foram implementados.
 - **Implementação do TCC:** os módulos de domínio ainda não foram migrados.
 - **Endpoint disponível:** `GET /api/health`, implementado sobre `controllers.Controller`, `JsonResponse` e o Router declarativo do ZTF_J2EE.
-- **Validação:** compilação do framework, 65 verificações não relacionadas a banco e smoke test em Tomcat 9.0.124 aprovados.
+- **Validação:** 65 verificações do framework não relacionadas a banco, smoke test no Tomcat 9.0.124 e probe JDBC no PostgreSQL 16.15 aprovados.
 - **Segurança desta etapa:** o WAR usa somente a rota APO2 de health; a rota SQL demonstrativa sem sessão responde 404.
 - **Fonte do TCC analisada:** `osacra/tcc`, branch `main`, commit `8991a9e32fcf5bac4a066054f0ef33013063820b`.
-- **Banco-alvo:** PostgreSQL, ainda não conectado nem validado. O smoke test usa perfil `pgsql` apenas para impedir o provisionamento MySQL do exemplo; não executa JDBC.
+- **PostgreSQL:** o driver JDBC 42.7.4 e `DBConnection.getStaticConnection()` conectaram a um cluster isolado. O teste usou prepared statements e transação com tabela temporária revertida; não aplicou migração nem deixou schema persistente. O pool/conexão por requisição ainda não foi validado.
 
 ## Documentação
 
 - [Análise inicial do TCC, regras, entidades, riscos e matriz de testes](docs/analise-inicial-tcc.md)
-- [Validação compilada e smoke test do framework](docs/validacao-framework.md)
+- [Validação compilada, HTTP e JDBC/PostgreSQL](docs/validacao-framework.md)
 - [Como compilar e testar o backend Java](backend/README.md)
 
 ## Escopo funcional observado
@@ -24,8 +24,8 @@ O TCC atual cobre contas e organizações, papéis, transportadoras, motoristas,
 
 ## Próximos marcos
 
-1. Validar uma conexão JDBC e migração mínima em PostgreSQL isolado.
-2. Demonstrar a comunicação React/Axios → API Java.
+1. Definir estratégia de pool/vida útil de conexão e ferramenta ou convenção de migrações; executar uma migração versionada em PostgreSQL limpo.
+2. Demonstrar comunicação React/Axios → API Java.
 3. Implementar identidade, autorização e isolamento por organização antes dos cadastros e fluxos de negócio.
 
-O endpoint de saúde comprova apenas o fluxo Tomcat → Servlet → Router → resposta JSON. Não comprova PostgreSQL, autenticação, isolamento multiempresa ou equivalência funcional com o TCC.
+A rota de saúde e o probe JDBC comprovam partes isoladas do runtime. Não comprovam persistência durável do domínio, autenticação, isolamento multiempresa ou equivalência funcional com o TCC.
