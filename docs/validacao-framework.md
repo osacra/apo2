@@ -1,6 +1,6 @@
 # Validação inicial do framework ZTF_J2EE
 
-**Data:** 2026-12-02 | **Status:** compilação, prova HTTP mínima e probe JDBC/PostgreSQL aprovados; migrações e funcionalidades do domínio ainda não implementadas.
+**Data:** 2026-12-02 | **Status:** compilação, prova HTTP com frontend estático, probe JDBC/PostgreSQL e testes unitários do frontend aprovados; migrações e funcionalidades do domínio ainda não implementadas.
 
 ## Ambiente e origem
 
@@ -19,9 +19,11 @@ Os grupos 5 e 8 do `tests.RunAllTests` não foram executados. Eles auto-provisio
 
 ## Prova HTTP do APO2
 
-Foi criado um WAR temporário que compila o ZTF_J2EE diretamente do caminho local informado por `ZTF_FRAMEWORK_HOME` e acrescenta um único controller APO2. O pacote inclui as bibliotecas do ZIP, mas deliberadamente omite suas JSPs, configurações de demonstração e `routes.json` original.
+Foi criado um WAR temporário que compila as classes utilitárias do ZTF_J2EE e a classe-base `controllers.Controller` diretamente do caminho local informado por `ZTF_FRAMEWORK_HOME`, além de um único controller APO2. Controllers servlet do app de demonstração são excluídos: em particular, `DashboardController` mapeia a raiz do contexto e interceptava a página React, encaminhando a rota ausente ao JSP de erro que não é empacotado. O pacote inclui as bibliotecas do ZIP, mas omite suas JSPs, configurações de demonstração e `routes.json` original.
 
-O smoke test sobe uma instância Tomcat 9.0.124 isolada, chama `GET /apo2/api/health` e valida a resposta real: HTTP 200 com envelope JSON `{ "status": true, "code": 200, "data": { "service": "apo2-api", "status": "UP" } }`. Também confirma que `/apo2/api/consulta-direta`, endpoint de consulta SQL demonstrativo sem sessão no exemplo, retorna 404.
+O build executa `npm ci` e `npm run build` com o lockfile e inclui o resultado Vite no WAR. O smoke sobe Tomcat 9.0.124 isolado; confirma que `GET /apo2/` retorna 200 com `div#root`, e que os assets JS e CSS referenciados carregam em 200; chama `GET /apo2/api/health` e valida a resposta real com envelope JSON `{ "status": true, "code": 200, "data": { "service": "apo2-api", "status": "UP" } }`; e confirma que `/apo2/api/consulta-direta` retorna 404. Uma inspeção do WAR também assegura que somente a classe-base do framework, e não seus controllers de demonstração, foi empacotada. O smoke não executa o bundle em um navegador real.
+
+O Vitest aprovou **2 testes** de estados da página (sucesso e falha seguida de nova tentativa); o cliente de serviço é simulado nesses testes. O código Axios usa caminho relativo `api/health`, apropriado ao contexto `/apo2` e ao proxy de desenvolvimento, mas a chamada a partir do bundle em navegador ainda carece de teste end-to-end.
 
 A prova HTTP usa o perfil `pgsql` para impedir o caminho de provisionamento MySQL do exemplo, mas o endpoint health não consulta dados. Essa prova não é evidência de JDBC.
 
@@ -36,7 +38,7 @@ Resultado: conexão JDBC aprovada; INSERT e SELECT com parâmetros aprovados; `R
 ## O que permanece pendente
 
 - Definir estratégia de vida útil/pool de conexões e mecanismo/convenção de migrações; executar migração versionada em PostgreSQL vazio.
-- Integrar React/Axios à API Java.
+- Validar em navegador a execução do bundle React e a chamada Axios real à API Java; ampliar a tela técnica somente após definir contratos dos módulos de domínio.
 - Implementar autenticação, autorização por papel e tenant, histórico e regras do TCC.
 - Revisar e substituir o pepper de exemplo antes de habilitar autenticação; não há segredo de produção no repositório.
 
