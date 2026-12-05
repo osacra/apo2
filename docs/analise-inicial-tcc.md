@@ -1,6 +1,6 @@
 # Análise inicial para reconstrução do TCC em Java + React + PostgreSQL
 
-**Status:** análise de requisitos e arquitetura; **a implementação ainda não começou**. Este documento não declara equivalência funcional nem compatibilidade compilável entre o exemplo ZTF_J2EE e o sistema-alvo.
+**Status:** auditoria documental inicial e proposta ampla de arquitetura. Em 2026-12-05, o objetivo foi reduzido para um recorte acadêmico; consulte [`docs/escopo-academico.md`](escopo-academico.md) para o escopo vigente. Este documento permanece como referência dos achados do snapshot, não como requisito para reconstruir todos os módulos. Não declara equivalência funcional.
 
 ## 1. Escopo, fontes e identificação do snapshot
 
@@ -212,7 +212,7 @@ As descrições acima são os achados do ZIP fornecidos; como as auditorias não
 
 ## 12. Sequência técnica de fases: primeira integração executável e commits pequenos
 
-Sequência incremental atualizada; os três marcos técnicos iniciais estão concluídos nos limites descritos, e a implementação funcional ainda não foi iniciada:
+Sequência ampla originalmente proposta em 2026-12-02. Ela foi supersedida pelo recorte acadêmico mínimo de [`docs/escopo-academico.md`](escopo-academico.md), publicado em 2026-12-05; os passos abaixo permanecem somente como registro da proposta inicial, não como escopo vigente:
 
 1. **Baseline reproduzível — concluído.** Código compilado sem alterações com JDK 21.0.13.1 + Servlet API 4.0.1; 65 asserts sem banco passaram. Os testes de DB que provisionam/modificam MySQL não foram executados.
 2. **Prova HTTP mínima — concluída.** Um controller APO2 que herda de `controllers.Controller` usa Router e `JsonResponse`; Tomcat 9.0.124 respondeu HTTP 200 em `/api/health`, e a rota SQL de demonstração `/api/consulta-direta` respondeu 404. Isso não valida sessão nem PostgreSQL.
@@ -229,4 +229,4 @@ Em cada fase: um commit pequeno por intenção, migração e teste juntos; não 
 
 ## 13. Declaração final de estado
 
-Este relatório é uma matriz inicial fiel às auditorias fornecidas, atualizada com os resultados de validação. **A implementação do domínio do TCC ainda não começou.** O build, a rota health no Tomcat e o probe JDBC transacional em PostgreSQL 16.15 passaram; 65 asserts sem banco também passaram. Os testes que provisionam/modificam MySQL foram omitidos. Migrações, persistência durável do domínio, React/Axios, autenticação, isolamento multiempresa e regras do TCC ainda não foram implementados nem validados; não se declara compatibilidade funcional do sistema.
+Este relatório registra a auditoria estática do snapshot e os limites das provas técnicas. Desde sua redação, o endpoint health, a tela diagnóstica React/Axios e o probe JDBC foram implementados; os resultados estão em `docs/validacao-framework.md`. **A persistência e os fluxos de domínio continuam pendentes** e serão limitados ao recorte acadêmico documentado em [`docs/escopo-academico.md`](escopo-academico.md). Não se declara equivalência funcional do sistema.

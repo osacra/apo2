@@ -16,6 +16,7 @@ Reconstrução do sistema do repositório [`osacra/tcc`](https://github.com/osac
 ## Documentação
 
 - [Análise inicial do TCC, regras, entidades, riscos e matriz de testes](docs/analise-inicial-tcc.md)
+- [Recorte acadêmico mínimo, etapas e matriz de aceite](docs/escopo-academico.md)
 - [Validação compilada, HTTP e JDBC/PostgreSQL](docs/validacao-framework.md)
 - [Como compilar e testar o backend Java](backend/README.md)
 

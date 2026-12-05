@@ -55,4 +55,4 @@ O caminho testado é `DBConnection.getStaticConnection()` do framework. O constr
 
 ## Estado
 
-A única rota HTTP neste incremento é health/status. O Router do APO2 não herda endpoints SQL de demonstração. React/Axios, autenticação, autorização multiempresa, persistência do domínio, pool de conexões e regras do TCC ainda não foram implementados.
+A rota HTTP de domínio ainda é somente health/status. A tela React/Vite e o cliente Axios técnicos já estão no WAR; os fluxos de domínio, persistência PostgreSQL do domínio, autenticação, autorização multiempresa e regras do TCC ainda não foram implementados. O recorte acadêmico mínimo está descrito em [`docs/escopo-academico.md`](../docs/escopo-academico.md). O Router do APO2 não herda endpoints SQL de demonstração.
