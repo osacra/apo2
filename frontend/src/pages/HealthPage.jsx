@@ -7,7 +7,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
 });
 
-export default function HealthPage() {
+export default function HealthPage({ onNavigate }) {
   const [phase, setPhase] = useState('loading');
   const [health, setHealth] = useState(null);
   const [error, setError] = useState('');
@@ -38,7 +38,10 @@ export default function HealthPage() {
           <span className="brand-mark" aria-hidden="true">A</span>
           <span>APO2</span>
         </a>
-        <span className="topbar-label">Painel técnico</span>
+        <div className="topbar-actions">
+          <span className="topbar-label">Painel técnico</span>
+          {onNavigate && <button className="button-secondary" type="button" onClick={onNavigate}>Voltar às operações</button>}
+        </div>
       </header>
 
       <main className="page-content">

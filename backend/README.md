@@ -1,14 +1,14 @@
-# Backend Java — provas iniciais de integração
+# Backend Java — API APO2 baseada no ZTF_J2EE
 
-O módulo contém a primeira rota do APO2 baseada no ZTF_J2EE: `GET /api/health`. Ela usa `controllers.Controller`, `JsonResponse` e o Router declarativo do professor. A rota não acessa banco, não autentica usuários e não representa uma funcionalidade de negócio.
+O backend usa o Router declarativo do ZTF_J2EE. Além da rota técnica `GET /api/health`, o recorte atual implementa cadastro/listagem de motoristas e criação/consulta de solicitações de liberação, com persistência PostgreSQL via JDBC.
 
 ## Dependências locais
 
 - JDK 21.
 - O ZIP ZTF_J2EE disponibilizado pelo professor, extraído localmente. A fonte do framework não é copiada para este repositório público; o build recebe seu caminho por `ZTF_FRAMEWORK_HOME`.
 - Tomcat 9, que implementa Servlet 4 (`javax.servlet`). Tomcat 10 usa outro namespace e não serve para este framework.
-- `curl` e Python 3 para o teste HTTP.
-- PostgreSQL isolado e credenciais de teste locais para o probe JDBC opcional.
+- Node.js/npm para gerar os assets React/Vite incluídos no WAR; `curl` e Python 3 para os testes HTTP.
+- PostgreSQL isolado e credenciais de teste locais para executar as rotas de domínio.
 
 ## Compilar
 
@@ -20,9 +20,30 @@ export TOMCAT_HOME="/caminho/para/apache-tomcat-9"
 backend/scripts/build-war.sh
 ```
 
-O resultado é `backend/build/apo2.war` (ignorado pelo Git). O script compila o código do framework junto com o controller APO2. A aplicação gerada inclui somente as bibliotecas Java do ZIP e os arquivos de configuração/rotas do APO2; não inclui JSPs, rotas ou configuração demonstrativas do framework.
+O resultado é `backend/build/apo2.war` (ignorado pelo Git). O script compila todas as fontes Java de `backend/src/main/java` junto com a classe base do framework. A aplicação gerada inclui somente as bibliotecas Java do ZIP e os arquivos de configuração/rotas do APO2; não inclui JSPs, rotas ou configuração demonstrativas do framework.
 
-`config.example.json` usa o perfil `pgsql` e não contém senha de banco real. Para um arquivo local personalizado, defina `APO2_CONFIG_FILE=/caminho/para/config.json` antes de compilar. Nunca versione credenciais nem um pepper de produção.
+`config.example.json` usa o perfil `pgsql` e não contém senha de banco real. O `Router` chama `DatabaseProvisioner.checkAndProvision()` antes de despachar cada requisição; com esse perfil PostgreSQL, o provisionador ZTF informa `skipped_non_mysql` e não cria tabelas APO2. As rotas de domínio abrem conexões independentemente pelas variáveis de ambiente `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD` (porta padrão 5432; senha vazia permitida quando não definida). Nunca versione credenciais.
+
+## Persistência e migration
+
+A migration versionada está em `db/migrations/V1__motoristas_e_solicitacoes.sql` e cria `motoristas`, `solicitacoes_liberacao` e `apo2_schema_migrations`, com PK/FK, CPF único, datas, finalidade obrigatória e status restrito a `SOLICITADA`. Ela **não** é executada automaticamente pelo ZTF nem pela aplicação. O script de aplicação consulta a versão registrada e pode ser repetido com segurança; use-o somente contra um banco isolado apropriado:
+
+```sh
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=apo2_test PGUSER=apo2
+# Configure PGPASSWORD localmente pelo mecanismo de credenciais disponível.
+backend/scripts/migrate-postgres.sh
+```
+
+A senha deve ser fornecida localmente por `PGPASSWORD`/mecanismo seguro do cliente PostgreSQL; não a coloque na linha de comando nem em arquivos versionados.
+
+## Endpoints implementados
+
+- `GET /api/motoristas`: envelope ZTF success com `data` array de `{id,nome,cpf}`.
+- `POST /api/motoristas`: aceita `{ "nome": "...", "cpf": "..." }`, normaliza CPF a dígitos e cria com HTTP 201. Nome é obrigatório, CPF precisa ter 11 dígitos e conter somente dígitos/pontuação padrão; não há validação de checksum.
+- `POST /api/solicitacoes-liberacao`: aceita `{ "motoristaId": 1, "finalidade": "..." }`, exige motorista existente e finalidade com ao menos 3 caracteres, salva status `SOLICITADA` e responde HTTP 201.
+- `GET /api/solicitacoes-liberacao/{id}`: devolve o mesmo formato persistido; ID inexistente responde envelope JSON HTTP 404.
+
+Este recorte não decide aprovação e não implementa R01–R05, histórico, veículo, transportadora, autenticação ou tenant.
 
 ## Teste HTTP isolado
 
@@ -32,27 +53,21 @@ export TOMCAT_HOME="/caminho/para/apache-tomcat-9"
 backend/scripts/smoke-http.sh
 ```
 
-O teste cria uma instância Tomcat temporária em uma porta livre, implanta o WAR, verifica que `GET /api/health` retorna HTTP 200 e o envelope JSON, e confirma que a rota `/api/consulta-direta` do exemplo responde HTTP 404. Depois encerra o processo e remove os arquivos temporários.
+O teste cria uma instância Tomcat temporária em uma porta livre, implanta o WAR, verifica que `GET /api/health` retorna HTTP 200 e envelope JSON, e confirma que `/api/consulta-direta` do exemplo responde HTTP 404. Ele não integra o smoke de domínio/PostgreSQL.
 
-## Probe JDBC/PostgreSQL
-
-O teste compila o framework e `PostgresSmokeTest`, configura o perfil `pgsql` com variáveis de ambiente e conecta ao banco indicado. Use exclusivamente um banco isolado de teste:
+Para testar os endpoints de domínio ponta a ponta, incluindo migration, persistência, códigos HTTP e consumo real da lista React/Axios via Chromium (quando instalado), configure Tomcat/PostgreSQL isolados e execute:
 
 ```sh
 export ZTF_FRAMEWORK_HOME="/caminho/para/ProjetoExemplo"
 export TOMCAT_HOME="/caminho/para/apache-tomcat-9"
-export PGHOST="127.0.0.1"
-export PGPORT="5432"
-export PGDATABASE="apo2_test"
-export PGUSER="apo2_test"
-# Defina PGPASSWORD localmente apenas se o banco isolado exigir senha.
-backend/scripts/test-postgres.sh
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=apo2_test PGUSER=apo2
+# Configure PGPASSWORD localmente pelo mecanismo de credenciais disponível.
+export APO2_ALLOW_DB_TESTS=yes
+backend/scripts/smoke-domain.sh
 ```
 
-O probe cria uma tabela temporária dentro de uma transação, executa INSERT/SELECT parametrizados e confirma que `ROLLBACK` removeu a tabela. Ele não cria ou altera tabelas persistentes. `PGHOST`, `PGPORT`, `PGDATABASE` e `PGUSER` são obrigatórios; `PGPASSWORD` é opcional e não deve ser versionado. Em uma execução isolada com PostgreSQL 16.15, o teste do driver `postgresql-42.7.4.jar` passou.
+O smoke exige o opt-in `APO2_ALLOW_DB_TESTS=yes` e um nome de banco terminado em `_test`, aplica V1, compila e executa `Apo2ValidationTest`/`Apo2PostgresRepositoryTest`, inicia Tomcat temporário, cria dados sintéticos e os remove ao terminar. Ele valida HTTP 201/200/400/404/409, round-trip persistido com `SOLICITADA`, assets estáticos e, se Chromium estiver disponível, a listagem carregada pelo React/Axios contra o endpoint real.
 
-O caminho testado é `DBConnection.getStaticConnection()` do framework. O construtor legado `new DBConnection()` ainda monta URL e driver MySQL, e o mapa estático mantém uma conexão por perfil, sem pool real por requisição. Portanto, esta prova não valida o provisionador MySQL do exemplo, migrações versionadas, CRUD durável, concorrência ou adequação para produção.
+## Probe legado JDBC/PostgreSQL
 
-## Estado
-
-A rota HTTP de domínio ainda é somente health/status. A tela React/Vite e o cliente Axios técnicos já estão no WAR; os fluxos de domínio, persistência PostgreSQL do domínio, autenticação, autorização multiempresa e regras do TCC ainda não foram implementados. O recorte acadêmico mínimo está descrito em [`docs/escopo-academico.md`](../docs/escopo-academico.md). O Router do APO2 não herda endpoints SQL de demonstração.
+O probe existente `backend/scripts/test-postgres.sh` testa a conexão PostgreSQL estática do framework em uma tabela temporária dentro de uma transação. Execute-o apenas contra banco isolado, conforme a seção do próprio script; ele não exercita os repositories APO2 e não aplica a migration. A API APO2 não usa `DBConnection.getStaticConnection()` nem `new DBConnection()`.

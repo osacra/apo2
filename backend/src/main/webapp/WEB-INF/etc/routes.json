@@ -6,5 +6,35 @@
       "action": "status",
       "session": { "required": false }
     }
+  },
+  "/api/motoristas": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.MotoristasController",
+      "action": "listar",
+      "session": { "required": false }
+    },
+    "post": {
+      "responseType": "json",
+      "controller": "apo2.controllers.MotoristasController",
+      "action": "criar",
+      "session": { "required": false }
+    }
+  },
+  "/api/solicitacoes-liberacao": {
+    "post": {
+      "responseType": "json",
+      "controller": "apo2.controllers.SolicitacoesLiberacaoController",
+      "action": "criar",
+      "session": { "required": false }
+    }
+  },
+  "/api/solicitacoes-liberacao/{id}": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.SolicitacoesLiberacaoController",
+      "action": "buscar",
+      "session": { "required": false }
+    }
   }
 }
