@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light;
+  --apo2-ink: #172b4d;
+  --apo2-muted: #63738a;
+  --apo2-blue: #2456a6;
+  --apo2-bg: #f4f7fb;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--apo2-ink);
+  background: var(--apo2-bg);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.app-navbar { background: #18365f; }
+.brand-mark {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: .65rem;
+  color: #fff;
+  background: #3273c7;
+  font-weight: 800;
+}
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  color: var(--apo2-ink);
+  font-size: 1.15rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.eyebrow {
+  color: var(--apo2-blue);
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.login-page { background: linear-gradient(135deg, #eaf1fb 0%, #f7f9fc 62%, #eef4fa 100%); }
+.login-card { width: min(100%, 29rem); border-radius: 1rem; }
+.page-heading { max-width: 52rem; }
+.card { border-radius: .85rem; }
+.card-header { border-bottom-color: #e7edf4; }
+.table > :not(caption) > * > * { padding: .85rem 1rem; }
+.driver-actions { white-space: nowrap; }
+.attachment-list { min-height: 2.75rem; }
+.attachment-list a { overflow-wrap: anywhere; }
+
+@media (max-width: 575.98px) {
+  .table > :not(caption) > * > * { padding: .7rem .6rem; }
+  .page-heading h1 { font-size: 1.7rem; }
+}
