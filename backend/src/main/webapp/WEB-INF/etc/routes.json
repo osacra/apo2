@@ -7,26 +7,107 @@
       "session": { "required": false }
     }
   },
+  "/login": {
+    "get": {
+      "responseType": "html",
+      "path": "WEB-INF/views/login.jsp",
+      "session": { "required": false }
+    }
+  },
+  "/admin": {
+    "get": {
+      "responseType": "json",
+      "path": "WEB-INF/views/admin.jsp",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin"],
+      "strictGroup": true
+    }
+  },
+  "/usuario": {
+    "get": {
+      "responseType": "json",
+      "path": "WEB-INF/views/usuario.jsp",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["user"],
+      "strictGroup": true
+    }
+  },
+  "/api/auth/login": {
+    "post": {
+      "responseType": "json",
+      "controller": "apo2.controllers.AuthController",
+      "action": "login",
+      "session": { "required": false }
+    }
+  },
+  "/api/auth/me": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.AuthController",
+      "action": "me",
+      "session": { "required": true, "keys": ["idUsuario"] }
+    }
+  },
+  "/api/auth/logout": {
+    "post": {
+      "responseType": "json",
+      "controller": "apo2.controllers.AuthController",
+      "action": "logout",
+      "session": { "required": true, "keys": ["idUsuario"] }
+    }
+  },
   "/api/motoristas": {
     "get": {
       "responseType": "json",
       "controller": "apo2.controllers.MotoristasController",
       "action": "listar",
-      "session": { "required": false }
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
     },
     "post": {
       "responseType": "json",
       "controller": "apo2.controllers.MotoristasController",
       "action": "criar",
-      "session": { "required": false }
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin"],
+      "strictGroup": true
+    }
+  },
+  "/api/motoristas/{id}": {
+    "put": {
+      "responseType": "json",
+      "controller": "apo2.controllers.MotoristasController",
+      "action": "atualizar",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin"],
+      "strictGroup": true
+    },
+    "delete": {
+      "responseType": "json",
+      "controller": "apo2.controllers.MotoristasController",
+      "action": "excluir",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin"],
+      "strictGroup": true
     }
   },
   "/api/solicitacoes-liberacao": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.SolicitacoesLiberacaoController",
+      "action": "listar",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
+    },
     "post": {
       "responseType": "json",
       "controller": "apo2.controllers.SolicitacoesLiberacaoController",
       "action": "criar",
-      "session": { "required": false }
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
     }
   },
   "/api/solicitacoes-liberacao/{id}": {
@@ -34,7 +115,37 @@
       "responseType": "json",
       "controller": "apo2.controllers.SolicitacoesLiberacaoController",
       "action": "buscar",
-      "session": { "required": false }
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
+    }
+  },
+  "/api/arquivos": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.ArquivosController",
+      "action": "listar",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
+    },
+    "post": {
+      "responseType": "json",
+      "controller": "apo2.controllers.ArquivosController",
+      "action": "upload",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin"],
+      "strictGroup": true
+    }
+  },
+  "/api/arquivos/{id}": {
+    "get": {
+      "responseType": "json",
+      "controller": "apo2.controllers.ArquivosController",
+      "action": "download",
+      "session": { "required": true, "keys": ["idUsuario"] },
+      "groups": ["admin", "user"],
+      "strictGroup": true
     }
   }
 }

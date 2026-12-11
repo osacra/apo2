@@ -8,10 +8,7 @@
   },
   "paths": {
     "etc": "WEB-INF/etc",
-    "routes": "WEB-INF/etc/routes.json",
-    "storage": "WEB-INF/storage",
-    "uploads": "WEB-INF/storage/uploads",
-    "sql_script": "WEB-INF/etc/script.sql"
+    "routes": "WEB-INF/etc/routes.json"
   },
   "database": {
     "default": "pgsql",
@@ -25,10 +22,6 @@
         "password": ""
       }
     }
-  },
-  "security": {
-    "password_pepper": "REPLACE_WITH_A_RANDOM_SECRET_BEFORE_AUTHENTICATION",
-    "bcrypt_cost": 12
   },
   "cors": {
     "default_enable": false,

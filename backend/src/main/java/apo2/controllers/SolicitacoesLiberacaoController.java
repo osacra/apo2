@@ -8,16 +8,17 @@ import controllers.Controller;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import utils.JsonResponse;
 
-/** API mínima para persistir e consultar solicitações de liberação. */
+/** API de solicitações vinculadas ao usuário que as criou. */
 @WebServlet(name = "Apo2SolicitacoesLiberacaoController", urlPatterns = {
     "/api/solicitacoes-liberacao", "/api/solicitacoes-liberacao/*"
 })
@@ -27,62 +28,77 @@ public final class SolicitacoesLiberacaoController extends Controller {
     private final SolicitacaoLiberacaoService service = new SolicitacaoLiberacaoService();
 
     public String criar(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        Map<String, Object> user = ApiAuthorization.user(request);
+        if (!ApiAuthorization.requireAuthenticated(request, response)) return null;
         Map<String, Object> payload = getPayload(request);
         try {
             long motoristaId = parseId(payload.get("motoristaId"), "motoristaId");
             Object rawFinalidade = payload.get("finalidade");
             String finalidade = rawFinalidade instanceof String ? (String) rawFinalidade : null;
-            SolicitacaoLiberacao created = service.criar(motoristaId, finalidade);
-            return JsonResponse.success(response, toJson(created), "Solicitação registrada com sucesso.", 201);
+            SolicitacaoLiberacao created = service.criar(motoristaId, ApiAuthorization.userId(user), finalidade);
+            return ApiJsonResponse.success(response, toJson(created), "Solicitação registrada com sucesso.", 201);
         } catch (InputValidationException e) {
-            return jsonError(response, 400, "ERR_VALIDATION", e.getMessage());
+            return ApiJsonResponse.error(response, 400, e.getMessage());
         } catch (ResourceNotFoundException e) {
-            return jsonError(response, 404, "ERR_NOT_FOUND", e.getMessage());
+            return ApiJsonResponse.error(response, 404, e.getMessage());
         } catch (SQLException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Falha ao criar solicitação de liberação", e);
-            return jsonError(response, 500, "ERR_DATABASE_ERROR", "Não foi possível criar a solicitação.");
+            return ApiJsonResponse.error(response, 500, "Não foi possível criar a solicitação.");
+        }
+    }
+
+    public String listar(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        Map<String, Object> user = ApiAuthorization.user(request);
+        if (!ApiAuthorization.requireAuthenticated(request, response)) return null;
+        try {
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (SolicitacaoLiberacao value : service.listar(ApiAuthorization.userId(user), ApiAuthorization.isAdmin(user))) {
+                rows.add(toJson(value));
+            }
+            return ApiJsonResponse.success(response, rows, "Solicitações listadas com sucesso.", 200);
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Falha ao listar solicitações", e);
+            return ApiJsonResponse.error(response, 500, "Não foi possível listar as solicitações.");
         }
     }
 
     public String buscar(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        Map<String, Object> user = ApiAuthorization.user(request);
+        if (!ApiAuthorization.requireAuthenticated(request, response)) return null;
         try {
             String rawId = getRouteParams(request).get("id");
             long id = parseId(rawId, "id");
-            return JsonResponse.success(response, toJson(service.buscar(id)), "Solicitação encontrada.", 200);
+            SolicitacaoLiberacao found = service.buscar(id, ApiAuthorization.userId(user), ApiAuthorization.isAdmin(user));
+            return ApiJsonResponse.success(response, toJson(found), "Solicitação encontrada.", 200);
         } catch (InputValidationException e) {
-            return jsonError(response, 400, "ERR_VALIDATION", e.getMessage());
+            return ApiJsonResponse.error(response, 400, e.getMessage());
         } catch (ResourceNotFoundException e) {
-            return jsonError(response, 404, "ERR_NOT_FOUND", e.getMessage());
+            return ApiJsonResponse.error(response, 404, e.getMessage());
         } catch (SQLException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Falha ao consultar solicitação de liberação", e);
-            return jsonError(response, 500, "ERR_DATABASE_ERROR", "Não foi possível consultar a solicitação.");
+            return ApiJsonResponse.error(response, 500, "Não foi possível consultar a solicitação.");
         }
     }
 
     private static long parseId(Object value, String fieldName) {
         if (value == null) throw new InputValidationException(fieldName + " é obrigatório e deve ser um inteiro positivo.");
         try {
-            long id;
-            if (value instanceof Number) {
-                id = new BigDecimal(value.toString()).longValueExact();
-            } else {
-                id = Long.parseLong(value.toString());
-            }
-            if (id <= 0) throw new NumberFormatException("id não positivo");
+            long id = value instanceof Number ? new BigDecimal(value.toString()).longValueExact() : Long.parseLong(value.toString());
+            if (id <= 0) throw new NumberFormatException();
             return id;
         } catch (NumberFormatException | ArithmeticException e) {
             throw new InputValidationException(fieldName + " deve ser um inteiro positivo.");
         }
     }
 
-    private static Map<String, Object> toJson(SolicitacaoLiberacao solicitacao) {
+    private static Map<String, Object> toJson(SolicitacaoLiberacao value) {
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("id", solicitacao.getId());
-        data.put("motoristaId", solicitacao.getMotoristaId());
-        data.put("motoristaNome", solicitacao.getMotoristaNome());
-        data.put("finalidade", solicitacao.getFinalidade());
-        data.put("status", solicitacao.getStatus());
-        data.put("criadaEm", solicitacao.getCriadaEm());
+        data.put("id", value.getId());
+        data.put("motoristaId", value.getMotoristaId());
+        data.put("motoristaNome", value.getMotoristaNome());
+        data.put("finalidade", value.getFinalidade());
+        data.put("status", value.getStatus());
+        data.put("criadaEm", value.getCriadaEm());
         return data;
     }
 }
