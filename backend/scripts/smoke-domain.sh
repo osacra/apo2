@@ -31,6 +31,7 @@ TOMCAT_PID=""
 TEST_USER_EMAIL=""
 TEST_CRUD_CPF=""
 TEST_DOMAIN_CPF=""
+TEST_UI_CPF=""
 
 cleanup() {
   local cpf
@@ -40,7 +41,7 @@ cleanup() {
   fi
   # Os CPFs são gerados por este smoke. Remova dependências mesmo se o script
   # foi interrompido antes de conseguir ler os IDs retornados pela API.
-  for cpf in "$TEST_CRUD_CPF" "$TEST_DOMAIN_CPF"; do
+  for cpf in "$TEST_CRUD_CPF" "$TEST_DOMAIN_CPF" "$TEST_UI_CPF"; do
     if [[ "$cpf" =~ ^[0-9]{11}$ ]]; then
       psql -X -v ON_ERROR_STOP=1 -c \
         "DELETE FROM solicitacoes_liberacao WHERE motorista_id IN (SELECT id FROM motoristas WHERE cpf = '$cpf'); DELETE FROM arquivos_motorista WHERE motorista_id IN (SELECT id FROM motoristas WHERE cpf = '$cpf'); DELETE FROM motoristas WHERE cpf = '$cpf';" \
@@ -352,6 +353,14 @@ import secrets
 print(f"{secrets.randbelow(10**11):011d}")
 PY
 )"
+TEST_UI_CPF="$(python3 - <<'PY'
+import secrets
+print(f"{secrets.randbelow(10**11):011d}")
+PY
+)"
+TEST_UI_NAME="Smoke UI $TEST_SUFFIX"
+TEST_UI_UPDATED_NAME="Smoke UI atualizado $TEST_SUFFIX"
+TEST_UI_FILE_NAME="smoke-ui-$TEST_SUFFIX.pdf"
 cat >"$TMP_DIR/crud-driver.json" <<JSON
 {"nome":"Smoke CRUD $TEST_SUFFIX","cpf":"$TEST_CRUD_CPF"}
 JSON
@@ -407,6 +416,186 @@ assert str(row["cpf"]) == sys.argv[2], row
 print(row["id"])
 PY
 )"
+
+if [[ -n "$CHROMIUM" ]]; then
+  cat >"$CATALINA_BASE/webapps/apo2/smoke-admin-ui.jsp" <<'JSP'
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>APO2 Admin UI smoke</title></head><body>
+<div id="adminApp" data-context-path="${pageContext.request.contextPath}">
+  <span id="adminUser"></span><div id="adminFeedback" class="d-none"></div>
+  <table><tbody id="driverTableBody"></tbody></table>
+  <h2 id="driverFormTitle"></h2>
+  <form id="driverForm"><input id="driverId"><input id="driverName"><input id="driverCpf">
+    <button id="saveDriver" type="submit">Salvar</button><button id="cancelEdit" type="button">Cancelar</button>
+  </form>
+  <button id="refreshDrivers" type="button">Atualizar</button><button id="logoutButton" type="button">Sair</button>
+  <div id="attachmentLists"></div>
+</div>
+<div id="smokeConfig" data-name="__TEST_UI_NAME__" data-updated="__TEST_UI_UPDATED_NAME__"
+     data-cpf="__TEST_UI_CPF__" data-driver-id="__DOMAIN_DRIVER_ID__" data-file="__TEST_UI_FILE_NAME__"></div>
+<output id="result" data-state="waiting">Aguardando</output>
+<script src="${pageContext.request.contextPath}/assets/vendor/jquery.min.js"></script>
+<script>
+(function () {
+  const context = $('#adminApp').data('context-path');
+  const config = $('#smokeConfig').data();
+  const output = $('#result');
+  function waitFor(predicate, label) {
+    return new Promise(function (resolve, reject) {
+      let attempts = 0;
+      const timer = setInterval(function () {
+        try {
+          const value = predicate();
+          if (value) { clearInterval(timer); resolve(value); return; }
+        } catch (error) { clearInterval(timer); reject(error); return; }
+        if (++attempts > 200) { clearInterval(timer); reject(new Error('timeout: ' + label)); }
+      }, 100);
+    });
+  }
+  function rowNamed(name) {
+    return $('#driverTableBody tr').filter(function () { return $(this).children().first().text() === name; }).first();
+  }
+  async function run() {
+    try {
+      const login = await $.ajax({url: context + '/api/auth/login', method: 'POST', contentType: 'application/json', dataType: 'json',
+        data: JSON.stringify({email: 'admin@apo2.local', senha: 'Adm1n@APO2-2026'})});
+      if (login.status !== 'success') throw new Error('login Admin falhou');
+      await $.getScript(context + '/assets/js/admin.js');
+      await waitFor(function () { return $('#driverTableBody tr[data-id]').length > 0; }, 'lista Admin carregada');
+      $('#driverName').val(config.name);
+      $('#driverCpf').val(config.cpf);
+      $('#driverForm').trigger('submit');
+      await waitFor(function () { return rowNamed(config.name).length > 0; }, 'criação pelo formulário Admin');
+      rowNamed(config.name).find('[data-action="edit"]').trigger('click');
+      if ($('#driverName').val() !== config.name || $('#driverFormTitle').text() !== 'Editar motorista') throw new Error('edição não carregou os dados');
+      $('#driverName').val(config.updated);
+      $('#driverForm').trigger('submit');
+      await waitFor(function () { return rowNamed(config.updated).length > 0; }, 'edição pelo formulário Admin');
+      const uploadForm = await waitFor(function () {
+        return document.querySelector('.file-upload-form[data-driver-id="' + config.driverId + '"]');
+      }, 'formulário FormData Admin');
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(['%PDF-1.4\n% APO2 browser smoke\n%%EOF\n'], config.file, {type: 'application/pdf'}));
+      uploadForm.querySelector('input[name="arquivo"]').files = transfer.files;
+      $(uploadForm).trigger('submit');
+      const link = await waitFor(function () {
+        const form = document.querySelector('.file-upload-form[data-driver-id="' + config.driverId + '"]');
+        if (!form) return null;
+        const panel = form.closest('.card-body');
+        return Array.from(panel.querySelectorAll('.attachment-list a')).find(function (item) { return item.textContent === config.file; });
+      }, 'anexo listado após upload via FormData');
+      const download = await fetch(link.href, {credentials: 'same-origin'});
+      if (download.status !== 200 || (await download.arrayBuffer()).byteLength === 0) throw new Error('download protegido da UI falhou');
+      window.confirm = function () { return true; };
+      rowNamed(config.updated).find('[data-action="delete"]').trigger('click');
+      await waitFor(function () { return rowNamed(config.updated).length === 0; }, 'exclusão pelo formulário Admin');
+      output.attr('data-state', 'passed').attr('data-tests', 'crud,formdata,download').text('Admin UI passed');
+    } catch (error) {
+      output.attr('data-state', 'failed').text(String(error && (error.stack || error.message) || error));
+    }
+  }
+  $(run);
+})();
+</script></body></html>
+JSP
+  python3 - "$CATALINA_BASE/webapps/apo2/smoke-admin-ui.jsp" "$TEST_UI_NAME" "$TEST_UI_UPDATED_NAME" "$TEST_UI_CPF" "$DOMAIN_DRIVER_ID" "$TEST_UI_FILE_NAME" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+for marker, value in zip(("__TEST_UI_NAME__", "__TEST_UI_UPDATED_NAME__", "__TEST_UI_CPF__", "__DOMAIN_DRIVER_ID__", "__TEST_UI_FILE_NAME__"), sys.argv[2:]):
+    text = text.replace(marker, value)
+path.write_text(text, encoding="utf-8")
+PY
+  timeout 45s "$CHROMIUM" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+    --user-data-dir="$TMP_DIR/chromium-admin-profile" --virtual-time-budget=30000 --dump-dom \
+    "$BASE_URL/smoke-admin-ui.jsp" >"$TMP_DIR/browser-admin-ui.html" 2>"$TMP_DIR/chromium-admin-ui.log" || {
+      cat "$TMP_DIR/chromium-admin-ui.log" >&2
+      fail "Chromium não concluiu os fluxos da interface Admin real"
+    }
+  grep -F 'data-state="passed"' "$TMP_DIR/browser-admin-ui.html" >/dev/null \
+    || { cat "$TMP_DIR/browser-admin-ui.html" >&2; cat "$TMP_DIR/chromium-admin-ui.log" >&2; fail "CRUD/FormData/download da interface Admin não passou"; }
+  grep -F 'data-tests="crud,formdata,download"' "$TMP_DIR/browser-admin-ui.html" >/dev/null \
+    || fail "Interface Admin não confirmou os fluxos CRUD, FormData e download"
+  echo "browser_admin_ui_crud_formdata_download=passed"
+
+  cat >"$CATALINA_BASE/webapps/apo2/smoke-user-ui.jsp" <<'JSP'
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>APO2 User UI smoke</title></head><body>
+<div id="userApp" data-context-path="${pageContext.request.contextPath}">
+  <span id="userName"></span><div id="userFeedback" class="d-none"></div>
+  <div id="motoristaCards"></div><button id="refreshMotoristas" type="button">Atualizar</button>
+  <form id="requestForm"><select id="requestDriver"><option value="">Selecione</option></select>
+    <textarea id="requestPurpose"></textarea><button id="sendRequest" type="submit">Enviar solicitação</button></form>
+  <button id="refreshRequests" type="button">Atualizar solicitações</button>
+  <table><tbody id="requestTableBody"></tbody></table><button id="logoutButton" type="button">Sair</button>
+</div>
+<div id="smokeConfig" data-email="__TEST_USER_EMAIL__" data-driver-id="__DOMAIN_DRIVER_ID__" data-purpose="Smoke UI solicitação __TEST_SUFFIX__"></div>
+<output id="result" data-state="waiting">Aguardando</output>
+<script src="${pageContext.request.contextPath}/assets/vendor/jquery.min.js"></script>
+<script>
+(function () {
+  const context = $('#userApp').data('context-path');
+  const config = $('#smokeConfig').data();
+  const output = $('#result');
+  function waitFor(predicate, label) {
+    return new Promise(function (resolve, reject) {
+      let attempts = 0;
+      const timer = setInterval(function () {
+        try {
+          const value = predicate();
+          if (value) { clearInterval(timer); resolve(value); return; }
+        } catch (error) { clearInterval(timer); reject(error); return; }
+        if (++attempts > 200) { clearInterval(timer); reject(new Error('timeout: ' + label)); }
+      }, 100);
+    });
+  }
+  async function run() {
+    try {
+      const login = await $.ajax({url: context + '/api/auth/login', method: 'POST', contentType: 'application/json', dataType: 'json',
+        data: JSON.stringify({email: config.email, senha: 'Teste@apo2-2026!'})});
+      if (login.status !== 'success') throw new Error('login Usuário falhou');
+      await $.getScript(context + '/assets/js/usuario.js');
+      await waitFor(function () {
+        return $('#requestDriver option').filter(function () { return this.value === String(config.driverId); }).length > 0;
+      }, 'lista de motoristas na interface Usuário');
+      $('#requestDriver').val(String(config.driverId));
+      $('#requestPurpose').val(config.purpose);
+      $('#requestForm').trigger('submit');
+      await waitFor(function () {
+        return $('#requestTableBody tr').toArray().some(function (row) { return $(row).text().includes(config.purpose); });
+      }, 'solicitação listada pela interface Usuário');
+      output.attr('data-state', 'passed').attr('data-tests', 'request-create,request-list').text('User UI passed');
+    } catch (error) {
+      output.attr('data-state', 'failed').text(String(error && (error.stack || error.message) || error));
+    }
+  }
+  $(run);
+})();
+</script></body></html>
+JSP
+  python3 - "$CATALINA_BASE/webapps/apo2/smoke-user-ui.jsp" "$TEST_USER_EMAIL" "$DOMAIN_DRIVER_ID" "$TEST_SUFFIX" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+for marker, value in zip(("__TEST_USER_EMAIL__", "__DOMAIN_DRIVER_ID__", "__TEST_SUFFIX__"), sys.argv[2:]):
+    text = text.replace(marker, value)
+path.write_text(text, encoding="utf-8")
+PY
+  timeout 45s "$CHROMIUM" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+    --user-data-dir="$TMP_DIR/chromium-user-profile" --virtual-time-budget=30000 --dump-dom \
+    "$BASE_URL/smoke-user-ui.jsp" >"$TMP_DIR/browser-user-ui.html" 2>"$TMP_DIR/chromium-user-ui.log" || {
+      cat "$TMP_DIR/chromium-user-ui.log" >&2
+      fail "Chromium não concluiu os fluxos da interface Usuário real"
+    }
+  grep -F 'data-state="passed"' "$TMP_DIR/browser-user-ui.html" >/dev/null \
+    || { cat "$TMP_DIR/browser-user-ui.html" >&2; cat "$TMP_DIR/chromium-user-ui.log" >&2; fail "criação/listagem de solicitação na interface Usuário não passou"; }
+  grep -F 'data-tests="request-create,request-list"' "$TMP_DIR/browser-user-ui.html" >/dev/null \
+    || fail "Interface Usuário não confirmou criação e listagem da solicitação"
+  echo "browser_user_ui_request_create_list=passed"
+else
+  echo "browser_admin_ui_crud_formdata_download=skipped_chromium_unavailable"
+  echo "browser_user_ui_request_create_list=skipped_chromium_unavailable"
+fi
 
 python3 - "$TMP_DIR/valid.pdf" "$TMP_DIR/invalid.txt" <<'PY'
 import pathlib, sys
