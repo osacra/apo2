@@ -203,6 +203,7 @@ payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 assert payload["data"]["status"] == "UP", payload
 print("health_status=UP")
 PY
+APO2_BASE_URL="$BASE_URL" "$BACKEND_DIR/scripts/smoke-auth.sh"
 
 # Confirma JSP de login, assets locais jQuery/Bootstrap e a proteção das views.
 LOGIN_CODE="$(curl -sS -o "$TMP_DIR/login.html" -w '%{http_code}' "$BASE_URL/login")"
