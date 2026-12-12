@@ -38,8 +38,8 @@ public final class ArquivosController extends Controller {
     public String upload(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
         if (!ApiAuthorization.requireAdmin(request, response)) return null;
         try {
-            long motoristaId = parseId(request.getParameter("motoristaId"), "motoristaId");
             Part part = request.getPart("arquivo");
+            long motoristaId = parseId(request.getParameter("motoristaId"), "motoristaId");
             long userId = ApiAuthorization.userId(ApiAuthorization.user(request));
             ArquivoMotorista created = service.upload(request, motoristaId, userId, part);
             return ApiJsonResponse.success(response, publicJson(created, request), "Arquivo enviado com sucesso.", 201);
