@@ -35,7 +35,14 @@ WEBAPP_DIR="$BUILD_DIR/webapp"
 CLASSES_DIR="$WEBAPP_DIR/WEB-INF/classes"
 WAR_FILE="$BUILD_DIR/apo2.war"
 FRAMEWORK_JAVA_DIR="$ZTF_FRAMEWORK_HOME/src/main/java"
+FRAMEWORK_LIB_DIR="$ZTF_FRAMEWORK_HOME/src/main/webapp/WEB-INF/lib"
+GSON_JAR="$(find "$FRAMEWORK_LIB_DIR" -maxdepth 1 -type f -name 'gson-*.jar' -print -quit)"
+POSTGRESQL_JAR="$(find "$FRAMEWORK_LIB_DIR" -maxdepth 1 -type f -name 'postgresql-*.jar' -print -quit)"
 CONFIG_SOURCE="${APO2_CONFIG_FILE:-$WEB_SOURCE/WEB-INF/etc/config.example.json}"
+if [[ -z "$GSON_JAR" || -z "$POSTGRESQL_JAR" ]]; then
+  echo "JARs Gson e PostgreSQL necessários não encontrados em $FRAMEWORK_LIB_DIR" >&2
+  exit 2
+fi
 
 if [[ ! -d "$WEB_SOURCE/WEB-INF/views" || ! -f "$WEB_SOURCE/WEB-INF/etc/routes.json" ]]; then
   echo "Views protegidas ou routes.json não encontrados em $WEB_SOURCE" >&2
@@ -72,7 +79,7 @@ fi
 mkdir -p "$CLASSES_DIR" "$WEBAPP_DIR/WEB-INF/lib" "$WEBAPP_DIR/WEB-INF/etc" \
   "$WEBAPP_DIR/assets/vendor"
 cp -a "$WEB_SOURCE/." "$WEBAPP_DIR/"
-cp -a "$ZTF_FRAMEWORK_HOME/src/main/webapp/WEB-INF/lib/." "$WEBAPP_DIR/WEB-INF/lib/"
+cp "$GSON_JAR" "$POSTGRESQL_JAR" "$WEBAPP_DIR/WEB-INF/lib/"
 cp "$CONFIG_SOURCE" "$WEBAPP_DIR/WEB-INF/etc/config.json"
 cp "$FRONTEND_DIR/node_modules/bootstrap/dist/css/bootstrap.min.css" "$WEBAPP_DIR/assets/vendor/bootstrap.min.css"
 cp "$FRONTEND_DIR/node_modules/bootstrap/dist/js/bootstrap.bundle.min.js" "$WEBAPP_DIR/assets/vendor/bootstrap.bundle.min.js"
@@ -83,10 +90,11 @@ cp "$FRONTEND_DIR/node_modules/jquery/dist/jquery.min.js" "$WEBAPP_DIR/assets/ve
 {
   find "$FRAMEWORK_JAVA_DIR" "$BACKEND_DIR/src/main/java" \
     -type f -name '*.java' ! -path '*/tests/*' \
-    ! -path "$FRAMEWORK_JAVA_DIR/controllers/*" -print0
+    ! -path "$FRAMEWORK_JAVA_DIR/controllers/*" \
+    ! -path "$FRAMEWORK_JAVA_DIR/mail/Mail.java" -print0
   printf '%s\0' "$FRAMEWORK_JAVA_DIR/controllers/Controller.java"
 } | xargs -0 javac --release 21 -encoding UTF-8 \
-      -cp "$ZTF_FRAMEWORK_HOME/src/main/webapp/WEB-INF/lib/*:$SERVLET_API_JAR" \
+      -cp "$GSON_JAR:$POSTGRESQL_JAR:$SERVLET_API_JAR" \
       -d "$CLASSES_DIR"
 
 jar --create --file "$WAR_FILE" -C "$WEBAPP_DIR" .

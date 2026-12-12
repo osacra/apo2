@@ -66,6 +66,14 @@ trap 'exit 143' TERM
 # Reaplicar para comprovar que versões registradas são ignoradas com segurança.
 "$BACKEND_DIR/scripts/migrate-postgres.sh"
 "$BACKEND_DIR/scripts/build-war.sh"
+mapfile -t WAR_LIBS < <(jar tf "$BACKEND_DIR/build/apo2.war" \
+  | grep -E '^WEB-INF/lib/[^/]+\.jar$' | sed 's#^WEB-INF/lib/##' | sort)
+if [[ "${#WAR_LIBS[@]}" -ne 2 || ! "${WAR_LIBS[0]}" =~ ^gson-[0-9].*\.jar$ \
+  || ! "${WAR_LIBS[1]}" =~ ^postgresql-[0-9].*\.jar$ ]]; then
+  printf 'Dependências inesperadas no WAR: %s\n' "${WAR_LIBS[*]:-(nenhuma)}" >&2
+  exit 1
+fi
+printf 'war_dependencies=passed (%s)\n' "${WAR_LIBS[*]}"
 
 mkdir -p "$CATALINA_BASE" "$CATALINA_BASE/webapps" "$CATALINA_BASE/logs" \
   "$CATALINA_BASE/temp" "$CATALINA_BASE/work"
@@ -74,7 +82,7 @@ cp -a "$TOMCAT_HOME/conf" "$CATALINA_BASE/conf"
 # Compile e execute cada teste Java existente, inclusive o probe JDBC ZTF.
 TEST_CLASSES="$TMP_DIR/test-classes"
 mkdir -p "$TEST_CLASSES"
-TEST_CLASSPATH="$BACKEND_DIR/build/webapp/WEB-INF/classes:$ZTF_FRAMEWORK_HOME/src/main/webapp/WEB-INF/lib/*:$TOMCAT_HOME/lib/servlet-api.jar"
+TEST_CLASSPATH="$BACKEND_DIR/build/webapp/WEB-INF/classes:$BACKEND_DIR/build/webapp/WEB-INF/lib/*:$TOMCAT_HOME/lib/servlet-api.jar"
 find "$BACKEND_DIR/src/test/java" -type f -name '*.java' -print0 \
   | xargs -0 javac --release 21 -encoding UTF-8 -cp "$TEST_CLASSPATH" -d "$TEST_CLASSES"
 while IFS= read -r -d '' test_file; do
