@@ -120,6 +120,9 @@ import json, pathlib, sys
 payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 assert payload["data"]["perfil"] == "ADMIN", payload
 PY
+ADMIN_UI_CODE="$(curl -sS -o "$TMP_DIR/admin-page.html" -w '%{http_code}' -b "$ADMIN_JAR" "$BASE_URL/admin")"
+assert_http "$ADMIN_UI_CODE" 200 "área Admin com perfil Admin" "$TMP_DIR/admin-page.html"
+grep -F 'id="adminApp"' "$TMP_DIR/admin-page.html" >/dev/null || fail "Painel Admin não foi renderizado"
 
 # Um segundo login deve substituir a sessão anterior, sem reutilizar seu identificador.
 USER_LOGIN_CODE="$(post_login "$TMP_DIR/user-login.json" "$TMP_DIR/user-login.json.out" "$ADMIN_JAR")"
@@ -139,6 +142,14 @@ import json, pathlib, sys
 payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 assert payload["data"]["perfil"] == "USUARIO", payload
 PY
+USER_ADMIN_UI_CODE="$(curl -sS -o "$TMP_DIR/user-admin-page.json" -w '%{http_code}' -b "$ADMIN_JAR" "$BASE_URL/admin")"
+assert_http "$USER_ADMIN_UI_CODE" 403 "área Admin com perfil Usuário" "$TMP_DIR/user-admin-page.json"
+printf '%s\n' '{"nome":"Operação não permitida","cpf":"12345678901"}' >"$TMP_DIR/forbidden-driver.json"
+USER_CREATE_CODE="$(curl -sS -o "$TMP_DIR/user-create-driver.json" -w '%{http_code}' -b "$ADMIN_JAR" \
+  -H 'Content-Type: application/json' -X POST --data-binary "@$TMP_DIR/forbidden-driver.json" \
+  "$BASE_URL/api/motoristas")"
+assert_http "$USER_CREATE_CODE" 403 "POST administrativo com perfil Usuário" "$TMP_DIR/user-create-driver.json"
+assert_json "$TMP_DIR/user-create-driver.json" error user_admin_operation
 
 cat >"$TMP_DIR/inactive-login.json" <<JSON
 {"email":"$TEST_EMAIL","senha":"$TEST_PASSWORD"}
