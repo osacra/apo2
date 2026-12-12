@@ -1,0 +1,185 @@
+@startuml
+title APO2 — núcleo Java (model, service e repository)
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide empty members
+
+package "apo2.model" {
+  class Motorista <<final>> {
+    - id: long
+    - nome: String
+    - cpf: String
+    + Motorista(id: long, nome: String, cpf: String)
+    + getId(): long
+    + getNome(): String
+    + getCpf(): String
+  }
+
+  class Usuario <<final>> {
+    - id: long
+    - nome: String
+    - email: String
+    - senhaHash: String
+    - perfil: String
+    - ativo: boolean
+    + Usuario(id: long, nome: String, email: String, senhaHash: String, perfil: String, ativo: boolean)
+    + getId(): long
+    + getNome(): String
+    + getEmail(): String
+    + getSenhaHash(): String
+    + getPerfil(): String
+    + isAtivo(): boolean
+  }
+
+  class SolicitacaoLiberacao <<final>> {
+    - id: long
+    - motoristaId: long
+    - usuarioId: long
+    - motoristaNome: String
+    - finalidade: String
+    - status: String
+    - criadaEm: String
+    + SolicitacaoLiberacao(id: long, motoristaId: long, usuarioId: long, motoristaNome: String, finalidade: String, status: String, criadaEm: String)
+    + getId(): long
+    + getMotoristaId(): long
+    + getUsuarioId(): long
+    + getMotoristaNome(): String
+    + getFinalidade(): String
+    + getStatus(): String
+    + getCriadaEm(): String
+  }
+
+  class ArquivoMotorista <<final>> {
+    - id: long
+    - motoristaId: long
+    - storageKey: UUID
+    - nomeOriginal: String
+    - mimeType: String
+    - tamanhoBytes: long
+    - sha256: String
+    - criadoEm: String
+    + ArquivoMotorista(id: long, motoristaId: long, storageKey: UUID, nomeOriginal: String, mimeType: String, tamanhoBytes: long, sha256: String, criadoEm: String)
+    + getId(): long
+    + getMotoristaId(): long
+    + getStorageKey(): UUID
+    + getNomeOriginal(): String
+    + getMimeType(): String
+    + getTamanhoBytes(): long
+    + getSha256(): String
+    + getCriadoEm(): String
+  }
+}
+
+package "apo2.service" {
+  class AuthService <<final>> {
+    - repository: UsuarioRepository
+    + AuthService()
+    + AuthService(repository: UsuarioRepository)
+    + autenticar(email: String, senha: String): Usuario
+  }
+  class MotoristaService <<final>> {
+    - repository: MotoristaRepository
+    + MotoristaService()
+    + MotoristaService(repository: MotoristaRepository)
+    + listar(): List<Motorista>
+    + buscar(id: long): Motorista
+    + criar(nome: String, cpf: String): Motorista
+    + atualizar(id: long, nome: String, cpf: String): Motorista
+    + excluir(id: long): void
+    ~ translateCpfConflict(e: SQLException): SQLException {static}
+    ~ validarNome(nome: String): String {static}
+    ~ normalizarEValidarCpf(cpf: String): String {static}
+  }
+  class SolicitacaoLiberacaoService <<final>> {
+    - repository: SolicitacaoLiberacaoRepository
+    + SolicitacaoLiberacaoService()
+    + SolicitacaoLiberacaoService(repository: SolicitacaoLiberacaoRepository)
+    + criar(motoristaId: long, usuarioId: long, finalidade: String): SolicitacaoLiberacao
+    + listar(usuarioId: long, administrador: boolean): List<SolicitacaoLiberacao>
+    + buscar(id: long, usuarioId: long, administrador: boolean): SolicitacaoLiberacao
+  }
+  class ArquivoMotoristaService <<final>> {
+    {static} + MAX_BYTES: long = 10485760
+    - repository: ArquivoMotoristaRepository
+    - motoristas: MotoristaService
+    + ArquivoMotoristaService()
+    + ArquivoMotoristaService(repository: ArquivoMotoristaRepository, motoristas: MotoristaService)
+    + upload(request: HttpServletRequest, motoristaId: long, usuarioId: long, part: Part): ArquivoMotorista
+    + listar(motoristaId: long): List<ArquivoMotorista>
+    + buscar(id: long): ArquivoMotorista
+    + caminhoPrivado(request: HttpServletRequest, file: ArquivoMotorista): Path
+    {static} + detectMime(prefix: byte[], length: int): String
+    {static} + sanitizeFilename(submitted: String): String
+  }
+  class PasswordHasher <<final>> {
+    {static} - ALGORITHM: String = PBKDF2WithHmacSHA256
+    {static} - ITERATIONS: int = 210000
+    {static} - KEY_BITS: int = 256
+    {static} - SALT_BYTES: int = 16
+    {static} - RANDOM: SecureRandom
+    - PasswordHasher()
+    {static} + hash(password: String): String
+    {static} + verify(password: String, encoded: String): boolean
+    {static} - derive(password: char[], salt: byte[], iterations: int): byte[]
+  }
+}
+
+package "apo2.repository" {
+  class UsuarioRepository <<final>> {
+    + buscarPorEmail(email: String): Usuario
+  }
+  class MotoristaRepository <<final>> {
+    + listar(): List<Motorista>
+    + buscarPorId(id: long): Motorista
+    + criar(nome: String, cpf: String): Motorista
+    + atualizar(id: long, nome: String, cpf: String): Motorista
+    + excluir(id: long): boolean
+  }
+  class SolicitacaoLiberacaoRepository <<final>> {
+    + criar(motoristaId: long, usuarioId: long, finalidade: String): SolicitacaoLiberacao
+    + listarPorUsuario(usuarioId: long): List<SolicitacaoLiberacao>
+    + listarTodas(): List<SolicitacaoLiberacao>
+    + buscarPorId(id: long, usuarioId: long): SolicitacaoLiberacao
+    + buscarPorIdAdmin(id: long): SolicitacaoLiberacao
+  }
+  class ArquivoMotoristaRepository <<final>> {
+    + criar(motoristaId: long, enviadoPor: long, storageKey: UUID, nome: String, mimeType: String, tamanho: long, sha256: String): ArquivoMotorista
+    + listarPorMotorista(motoristaId: long): List<ArquivoMotorista>
+    + buscarPorId(id: long): ArquivoMotorista
+  }
+  class PostgresConnectionFactory <<final>> {
+    - PostgresConnectionFactory()
+    {static} + open(): Connection
+    {static} - required(name: String): String
+    {static} - valueOrDefault(name: String, defaultValue: String): String
+  }
+}
+
+AuthService --> UsuarioRepository
+AuthService ..> PasswordHasher : verifica senha
+MotoristaService --> MotoristaRepository
+SolicitacaoLiberacaoService --> SolicitacaoLiberacaoRepository
+ArquivoMotoristaService --> ArquivoMotoristaRepository
+ArquivoMotoristaService --> MotoristaService : valida motorista
+UsuarioRepository ..> PostgresConnectionFactory
+MotoristaRepository ..> PostgresConnectionFactory
+SolicitacaoLiberacaoRepository ..> PostgresConnectionFactory
+ArquivoMotoristaRepository ..> PostgresConnectionFactory
+
+Motorista "1" -- "0..*" SolicitacaoLiberacao : FK motorista_id
+Usuario "1" -- "0..*" SolicitacaoLiberacao : FK usuario_id
+Motorista "1" -- "0..*" ArquivoMotorista : FK motorista_id
+
+note bottom of ArquivoMotorista
+  O SQL também persiste arquivos_motorista.enviado_por como FK obrigatória.
+  Esse identificador não é atributo do POJO ArquivoMotorista atual.
+  storageKey é UUID interno; o controller não o expõe no JSON público.
+end note
+note bottom of SolicitacaoLiberacao
+  Os três vínculos relacionais nos POJOs são IDs escalares.
+  As multiplicidades acima refletem FKs e NOT NULL das migrations.
+end note
+@enduml

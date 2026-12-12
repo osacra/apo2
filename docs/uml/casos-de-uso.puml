@@ -1,0 +1,65 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+
+actor Visitante
+actor "Conta autenticada" as Conta
+actor "Usuário" as Usuario
+actor "Admin" as Admin
+
+Usuario --|> Conta
+Admin --|> Conta
+
+rectangle "APO2 — JSP / API" {
+  usecase "Consultar saúde técnica" as UC_Health
+  usecase "Autenticar" as UC_Login
+  usecase "Encerrar sessão" as UC_Logout
+  usecase "Consultar motoristas" as UC_Motoristas
+  usecase "Cadastrar motorista" as UC_CriarMotorista
+  usecase "Editar motorista" as UC_EditarMotorista
+  usecase "Excluir motorista" as UC_ExcluirMotorista
+  usecase "Enviar anexo" as UC_Upload
+  usecase "Listar anexos" as UC_ListarAnexos
+  usecase "Baixar anexo" as UC_BaixarAnexo
+  usecase "Criar solicitação" as UC_CriarSolicitacao
+  usecase "Consultar solicitações próprias" as UC_MinhasSolicitacoes
+  usecase "Consultar todas solicitações" as UC_TodasSolicitacoes
+  usecase "Acessar tela Admin" as UC_TelaAdmin
+  usecase "Acessar tela Usuário" as UC_TelaUsuario
+}
+
+Visitante --> UC_Health
+Visitante --> UC_Login
+Conta --> UC_Logout
+Conta --> UC_Motoristas
+Conta --> UC_ListarAnexos
+Conta --> UC_BaixarAnexo
+Conta --> UC_CriarSolicitacao
+Usuario --> UC_MinhasSolicitacoes
+Usuario --> UC_TelaUsuario
+Admin --> UC_CriarMotorista
+Admin --> UC_EditarMotorista
+Admin --> UC_ExcluirMotorista
+Admin --> UC_Upload
+Admin --> UC_TodasSolicitacoes
+Admin --> UC_TelaAdmin
+
+note bottom of UC_ListarAnexos
+  Leitura permitida a qualquer sessão autenticada;
+  não há filtro de propriedade do anexo.
+end note
+note bottom of UC_Upload
+  Restrito a Admin no servidor.
+  PDF/JPEG/PNG, até 10 MiB.
+end note
+note bottom of UC_CriarSolicitacao
+  O proprietário vem da sessão;
+  estado inicial: SOLICITADA.
+end note
+@enduml

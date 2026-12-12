@@ -1,66 +1,91 @@
-# Escopo acadêmico mínimo — APO2
+# Escopo e estado atual do APO2
 
-- **Atualização:** 2026-12-05
-- **Repositório:** [`osacra/apo2`](https://github.com/osacra/apo2)
-- **Decisão de escopo publicada:** commit `20bb34e95ed6f3f87fd2e57c982bab7ea22db404`. A base técnica anterior era `ca8215983982baccab4cf19d91fdacff1d94c4eb`.
+**Atualização:** 2026-12-12
+**Repositório:** [`osacra/apo2`](https://github.com/osacra/apo2)
 
-## Objetivo e limites
+## Objetivo e limite do recorte
 
-Entregar uma aplicação pequena e demonstrável para evidenciar Java com ZTF_J2EE, frontend React, chamadas assíncronas Axios/AJAX, HTTP/JSON, responsabilidades orientadas a objetos e persistência PostgreSQL. O TCC em [`osacra/tcc`](https://github.com/osacra/tcc) permanece apenas como referência de tema e contexto; este recorte **não** reconstrói nem alega equivalência funcional com o sistema Django completo.
+O APO2 é uma aplicação acadêmica demonstrável para evidenciar integração entre Java, o framework ZTF_J2EE fornecido pelo professor, Tomcat 9, PostgreSQL, sessões HTTP, autorização por perfil, interface JSP e chamadas AJAX/JSON. O tema deriva do TCC em [`osacra/tcc`](https://github.com/osacra/tcc), mas o APO2 não reconstrói nem declara equivalência funcional com o sistema Django completo. O repositório do TCC não foi alterado.
 
-Não alterar `osacra/tcc`, migrar todos os módulos ou implementar autenticação, papéis, tenant, veículos, transportadoras, vínculo motorista–transportadora, avaliação R01–R05, decisão manual, emissão/revogação/expiração/utilização de liberação, histórico completo ou ajudantes. A solicitação nasce em `SOLICITADA`; consultar o resultado significa ler o estado persistido. O sistema não inventa aprovação ou reprovação.
+O recorte implementa cadastro de motoristas, anexos e solicitações de liberação. A solicitação permanece no estado inicial `SOLICITADA`; não há avaliação automática/manual, emissão de liberação ou decisão de aprovação.
 
-## Estado que existia antes do incremento
+## Arquitetura implantada
 
-| Requisito | Estado inicial | Lacuna a preencher |
+- **Backend:** Java 21, `javax.servlet`, Router/Controller do ZTF_J2EE, camadas `controllers`, `service`, `repository` e `model`.
+- **Container:** Apache Tomcat 9. O WAR é implantado no contexto `/apo2`.
+- **Interface final:** JSP sob `WEB-INF/views`, Bootstrap 5 e jQuery. Admin e Usuário chamam APIs por AJAX; anexos são enviados com `FormData`.
+- **Referência:** React/Vite permanece em `frontend/` e seus sete testes Vitest continuam disponíveis. A saída Vite é validada no build, mas não substitui nem concorre com as telas JSP implantadas.
+- **Persistência:** PostgreSQL via JDBC, `PreparedStatement`, conexões independentes por operação e `try-with-resources`.
+- **Dependências empacotadas no WAR:** somente Gson e driver JDBC PostgreSQL. O ZTF é obtido separadamente por `ZTF_FRAMEWORK_HOME`; o framework e o WAR gerado não são parte do ZIP fonte por pendência de autorização de redistribuição.
+
+## Funcionalidades e autorização
+
+| Ator | Operações permitidas |
+|---|---|
+| Visitante | Consultar `/api/health` e carregar `/login`. APIs de domínio exigem sessão. |
+| Admin | CRUD de motoristas; upload de anexos; leitura de motoristas, anexos e todas as solicitações. |
+| Usuário | Leitura de motoristas e anexos; criar e consultar somente as próprias solicitações; baixar anexos por rota autenticada. |
+
+As verificações de papel também são aplicadas no servidor. POST/PUT/DELETE de motoristas e upload exigem Admin. Listagem de solicitações filtra pelo usuário autenticado; uma consulta por ID de solicitação alheia responde `404`. O `userId` enviado pelo cliente não define o proprietário.
+
+A API permite que Admin ou Usuário criem solicitações; a tela de Usuário oferece o formulário de criação. Qualquer usuário autenticado pode listar e baixar anexos de qualquer motorista. Não existe autorização de arquivo por solicitante ou motorista, nem endpoint de substituição/exclusão de anexos. Essa política deve ser confirmada antes de usar documentos sensíveis.
+
+## Autenticação e sessões
+
+O login usa e-mail, conta ativa e senha PBKDF2-HMAC-SHA256 com salt individual, 210.000 iterações e chave derivada de 256 bits. No login, a sessão anterior é invalidada, o `JSESSIONID` é rotacionado e o timeout por inatividade é de 30 minutos. Logout invalida a sessão.
+
+Perfil e estado ativo são copiados para a sessão no login. O servidor não consulta novamente a conta a cada requisição. Uma alteração posterior de perfil ou estado não revoga imediatamente sessões já abertas; o efeito ocorre em novo login, logout ou expiração da sessão. Essa limitação deve ser considerada ao administrar contas.
+
+## Persistência e dados reproduzíveis
+
+`database/banco.sql` é o script completo para uma base vazia. Cria a tabela de controle de migrations, motoristas, usuários, solicitações e anexos, com chaves, constraints e índices. Insere Admin e Usuário demonstrativos, cinco motoristas e cinco solicitações.
+
+As migrations versionadas V1 e V2 estão em `backend/db/migrations/`; `backend/scripts/migrate-postgres.sh` registra versões aplicadas em `apo2_schema_migrations`. O backend não migra o banco automaticamente. As credenciais seed e instruções de execução estão no [README principal](../README.md).
+
+Anexos PDF/JPEG/PNG têm limite de 10 MiB. São gravados fora da pasta pública do WAR com nome interno UUID. O banco guarda o nome original, MIME detectado, tamanho, SHA-256 e identificador. URL estática direta não serve o arquivo; download exige sessão.
+
+## Contrato HTTP
+
+As APIs JSON usam o envelope `status`, `message` e `data`, com `status` igual a `success` ou `error`. Downloads retornam bytes do arquivo.
+
+| Área | Códigos HTTP cobertos |
+|---|---|
+| Autenticação | `200` sucesso/logout, `400` payload inválido, `401` credencial ou sessão inválida. |
+| Motoristas | `200` consulta/atualização/exclusão, `201` criação, `400` validação, `401` anônimo, `403` perfil Usuário em operação Admin, `404` ausente, `409` CPF duplicado ou exclusão com dependência. |
+| Solicitações | `200` consulta/lista, `201` criação, `400` dados inválidos, `401` anônimo, `404` inexistente ou pertencente a outro usuário. |
+| Anexos | `200` lista/download, `201` upload, `400` MIME/conteúdo inválido, `401` anônimo, `403` upload de Usuário, `404` ausente, `413` acima de 10 MiB. |
+
+CPF é validado por formato de 11 dígitos; não há validação de dígitos verificadores.
+
+## Evidências executadas
+
+A validação completa mais recente foi executada em ambiente temporário com JDK 21, PostgreSQL 16.15, Tomcat 9.0.125 e Chromium:
+
+- V1/V2 aplicadas e reaplicadas sem reaplicar versões registradas.
+- Build WAR: 50 classes Java; somente `gson-2.10.1.jar` e `postgresql-42.7.4.jar` incluídos.
+- Testes Java: conexão JDBC, `PreparedStatement`, rollback, autenticação PostgreSQL, CRUD, isolamento de solicitações, FK e validação.
+- `smoke-auth.sh`: payload de login inválido, `/api/auth/me`, conta inativa, rotação e invalidação de `JSESSIONID`, ACL Admin/Usuário e logout.
+- `smoke-domain.sh`: JSP/assets, envelope JSON/status, CRUD por HTTP e UI, operações proibidas, solicitações próprias, isolamento entre usuários, upload via `FormData`, MIME rejeitado, download autenticado e tamanho acima de 10 MiB rejeitado com `413`.
+- Chromium carregou `admin.js` e `usuario.js` reais. Admin criou/editou/excluiu motorista e enviou/baixou anexo; Usuário criou e consultou solicitação.
+- Vitest: 2 arquivos e 7 testes aprovados para a referência React.
+
+Os dados de teste são sintéticos e o script remove registros temporários. As evidências não constituem teste de produção nem aprovação acadêmica do orientador.
+
+## Limites conhecidos
+
+- Não há organizações/tenant, transportadoras, veículos, CNH ou vínculo motorista–transportadora.
+- Não há regras R01–R05, decisão manual, histórico completo, emissão, expiração, revogação ou uso de liberações.
+- Não há revalidação do estado/perfil da conta em cada requisição, token CSRF explícito, MFA nem limitação de tentativas de login.
+- A leitura de anexos não é isolada por usuário; qualquer conta autenticada pode baixar todos os documentos.
+- As contas seed têm senhas conhecidas e servem apenas para demonstração local.
+- O ZTF_J2EE não veio acompanhado de licença de redistribuição. É necessária autorização do professor/titular para incluir framework ou WAR em entrega que os redistribua.
+
+## Integrantes e entrega acadêmica
+
+Nomes, prontuários e tarefas não foram informados. Preencha somente após confirmação pela equipe; não deduza os dados a partir dos commits.
+
+| Integrante | Prontuário | Tarefas |
 |---|---|---|
-| Java + ZTF_J2EE | Controller-base, Router, JsonResponse e `GET /api/health` funcionavam no Tomcat 9. | Controllers APO2 e endpoints de domínio. |
-| React separado | Fontes React/Vite já ficavam em `frontend/`; assets eram empacotados no WAR. | Fluxos de domínio usando os serviços HTTP. |
-| Axios/AJAX + HTTP/JSON | Axios consultava health e o endpoint respondia envelope JSON. | Chamadas de domínio e seus contratos. |
-| Orientação a objetos | Havia `HealthController`, mas não camadas de domínio. | Modelos, Service e Repository. |
-| PostgreSQL | Driver e conexão JDBC haviam sido provados; não existia schema APO2. | Migration e CRUD persistente. |
+| `[PREENCHER]` | `[PREENCHER]` | `[PREENCHER]` |
 
-## Recorte funcional entregue
-
-1. `GET /api/motoristas`: consulta motoristas persistidos.
-2. `POST /api/motoristas`: recebe `{ "nome": "...", "cpf": "..." }`, normaliza e valida formato do CPF, impede duplicidade.
-3. `POST /api/solicitacoes-liberacao`: recebe `{ "motoristaId": 1, "finalidade": "..." }`, valida motorista existente, grava finalidade e estado inicial `SOLICITADA`.
-4. `GET /api/solicitacoes-liberacao/{id}`: busca e devolve a solicitação persistida, incluindo estado, finalidade, motorista e data.
-
-A migration PostgreSQL V1 cria `motoristas` e `solicitacoes_liberacao`, com chave primária/estrangeira, CPF único, constraints de campos obrigatórios e estado permitido. `apo2_schema_migrations` registra a versão aplicada. `backend/scripts/migrate-postgres.sh` aplica a migration atomicamente e não repete uma V1 já registrada. O app não altera o banco automaticamente.
-
-## Responsabilidades e implantação
-
-- **React/Vite:** formulários, lista, confirmação e consulta; o código-fonte e a toolchain estão separados em `frontend/`. Para este recorte, a saída do build é empacotada no WAR e servida pelo mesmo Tomcat no contexto `/apo2`, não hospedada independentemente.
-- **Axios:** requisições assíncronas para os paths relativos `api/motoristas` e `api/solicitacoes-liberacao`, com JSON.
-- **Controllers ZTF:** extração de payload/ID, envelopes JSON e status HTTP (`201`, `200`, `400`, `404`, `409` e `500`); não criam regras de aprovação.
-- **Services:** validação de CPF por formato, nome, finalidade e IDs, mais os casos de uso do recorte.
-- **Repositories:** SQL parametrizado, JDBC e mapeamento de linhas para modelos.
-- **PostgreSQL:** persistência e constraints. Cada operação abre/fecha conexão JDBC curta por `try-with-resources`, configurada por `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD`; não usa a conexão estática compartilhada `DBConnection.getStaticConnection()` e não introduz pool.
-
-CPF não tem validação de checksum. Não use dados pessoais reais. A aplicação não tem autenticação, autorização avançada, isolamento multiempresa nem configuração para produção.
-
-## Matriz — requisito do professor → implementação → evidência
-
-| Requisito | Implementação | Evidência executada | Estado |
-|---|---|---|---|
-| Backend Java com ZTF_J2EE | Controllers APO2 herdam `controllers.Controller`, registram actions no Router e usam `JsonResponse`; Java 21, Tomcat 9. | `build-war.sh` compilou 36 classes; `smoke-domain.sh` despachou requests reais no Tomcat 9.0.124. | **Aprovado no recorte** |
-| Frontend React separado | React/Vite e Axios em `frontend/`; assets incluídos no WAR para implantação no contexto `/apo2`. | Build Vite passou; raiz e assets responderam HTTP 200; Chromium executou a tela real. | **Aprovado no recorte** |
-| AJAX/Axios assíncrono | Serviços Axios para listar/criar motorista e criar/consultar solicitação. | Chromium headless carregou a lista de motorista retornada pelo endpoint real; 7 testes Vitest cobrem fluxos de UI/contrato. | **Aprovado no recorte** |
-| HTTP e JSON | Quatro endpoints de domínio documentados com envelope ZTF e validação de entrada/recursos. | Smoke verificou `201` criação, `200` consulta/lista, `400` CPF/ID inválidos, `404` recurso ausente e `409` CPF duplicado. | **Aprovado no recorte** |
-| React consome e exibe JSON | Lista de motoristas, formulários e detalhe/estado da solicitação. | React/Axios apresentou no Chromium o motorista criado pela API real; Vitest aprovou 7/7 testes de interface. | **Aprovado no recorte** |
-| Orientação a objetos/separação | Pacotes `model`, `service`, `repository` e `controllers`, com responsabilidades definidas. | `Apo2ValidationTest` passou; `Apo2PostgresRepositoryTest` passou e verifica unicidade, FK e round-trip persistido. | **Aprovado no recorte** |
-| Persistência PostgreSQL | Migration transacional versionada, JDBC parametrizado, repositories e estado inicial restrito. | PostgreSQL 16 temporário: migration aplicada e reexecutada sem duplicar; integração verificou criação, consulta, `SOLICITADA`, CPF único e FK; dados de teste removidos. | **Aprovado no recorte** |
-
-A validação integrada completa também executou `cd frontend && npm test`: **2 arquivos e 7 testes aprovados**. O build e smoke foram executados em ambiente temporário local; isso não equivale a teste de produção nem a aprovação acadêmica do professor.
-
-## Etapas e disciplina de entrega
-
-1. **Escopo/documentação:** recorte mínimo publicado em `20bb34e95ed6f3f87fd2e57c982bab7ea22db404`; a auditoria ampla continua apenas como referência histórica.
-2. **Persistência e API:** implementadas; testes de validação, repositório e HTTP integrados aprovados.
-3. **Interface:** implementada; build, Vitest e carregamento real via Chromium/Axios aprovados.
-4. **Fechamento:** manter commits pequenos, fast-forward, identidade Git `osacra`, push somente de código testado e validar autoria/SHA remotos. A conclusão se limita ao escopo acima.
-
-## Fora do escopo
-
-Autenticação, papéis, multiempresa/tenant, veículos, transportadoras, vínculo motorista–transportadora, avaliação R01–R05, decisão manual, emissão/revogação/expiração/utilização, histórico append-only, auditoria completa, entidade de ajudante e operação em produção. O projeto não alegará equivalência funcional com o TCC original.
+O roteiro do vídeo está em [`roteiro-video.md`](roteiro-video.md). O link de gravação permanece pendente.

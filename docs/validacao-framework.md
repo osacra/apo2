@@ -1,49 +1,51 @@
-# Validação inicial do framework ZTF_J2EE
+# Validação técnica do APO2 e do ZTF_J2EE
 
-**Data:** 2026-12-02 | **Status:** compilação, prova HTTP com frontend estático, probe JDBC/PostgreSQL e testes unitários do frontend aprovados; migrações e funcionalidades do domínio ainda não implementadas.
+**Atualização:** 2026-12-12. Este documento consolida a prova técnica inicial do framework e as validações executadas no APO2. O escopo funcional vigente está em [`escopo-academico.md`](escopo-academico.md).
 
-## Ambiente e origem
+## Ambiente verificado
 
-- JDK `21.0.13.1` (`--release 21`).
-- API `javax.servlet` 4.0.1; jar do Tomcat: `lib/servlet-api.jar`.
-- Framework: ZIP `ProjetoExemplo.zip` recebido; compilado sem modificações a partir do diretório local do ZIP. Seu código-fonte e configuração demonstrativa não foram copiados para o repositório público.
-- Runtime HTTP: Apache Tomcat 9.0.124. A documentação oficial do Tomcat 9 informa que ele implementa Servlet 4.0 e JSP 2.3 [1] [2]. O tarball foi baixado do servidor oficial e seu SHA-512 correspondeu ao checksum Apache [3].
-- Banco do probe: PostgreSQL 16.15, cluster temporário local e banco de teste isolado; dados e cluster foram removidos ao final.
-- Driver PostgreSQL: `postgresql-42.7.4.jar`, distribuído no ZIP recebido.
+- JDK 21.
+- Apache Tomcat 9.0.125 e API `javax.servlet` do Tomcat.
+- PostgreSQL 16.15 em cluster temporário local.
+- Chromium headless para os testes das telas JSP.
+- ZTF_J2EE extraído localmente de `ProjetoExemplo.zip` e apontado por `ZTF_FRAMEWORK_HOME`.
 
-## Compilação e verificações não relacionadas a banco
+O código-fonte do framework não foi alterado. O build compila as classes de base necessárias e as classes APO2. A versão validada produziu um WAR com 50 classes; o inventário do artefato mostrou somente `gson-2.10.1.jar` e `postgresql-42.7.4.jar`. Drivers MySQL, Oracle, DB2 e SQLite, além das dependências de e-mail do exemplo, não são empacotados pelo APO2.
 
-As classes do framework compilaram sem alterações com JDK 21 e Servlet API 4.0.1; o primeiro build do exemplo gerou 34 classes. Foram aprovados **65 asserts em 7 grupos** da suíte fornecida, invocados isoladamente em uma cópia temporária: configuração; hashing/verificação de senhas; geradores e sanitização; conversão Base64; Router/ACL e hierarquia Servlet; logs simulados de e-mail/SMS; e URLs/views.
+## Validações atuais
 
-Os grupos 5 e 8 do `tests.RunAllTests` não foram executados. Eles auto-provisionam ou consultam MySQL e criam/atualizam/excluem usuário de teste. Nenhum dado de negócio foi gravado ou alterado.
+`backend/scripts/smoke-domain.sh` aplica migrations V1/V2, reaplica-as para testar idempotência, gera WAR, compila/executa os testes Java e inicia Tomcat em diretório e porta temporários. A validação mais recente confirmou:
 
-## Prova HTTP do APO2
+- conexão JDBC PostgreSQL, parâmetros, rollback, CRUD, constraints, ownership e isolamento de solicitações;
+- sessão HTTP, login inválido, conta inativa, `JSESSIONID` rotacionado, invalidação da sessão anterior e logout;
+- HTTP `200`, `201`, `400`, `401`, `403`, `404`, `409` e `413`, conforme o cenário;
+- JSPs e assets Bootstrap/jQuery locais, proteção de `WEB-INF`, contrato JSON e execução de AJAX;
+- interface Admin real com Chromium: criação, edição, exclusão, upload `FormData` e download protegido;
+- interface Usuário real com Chromium: criação e consulta de solicitação;
+- upload PDF válido, tipo inválido, download por sessão, ausência de URL estática pública e rejeição de arquivo acima de 10 MiB;
+- migrations idempotentes e build limitado aos JARs necessários.
 
-Foi criado um WAR temporário que compila as classes utilitárias do ZTF_J2EE e a classe-base `controllers.Controller` diretamente do caminho local informado por `ZTF_FRAMEWORK_HOME`, além de um único controller APO2. Controllers servlet do app de demonstração são excluídos: em particular, `DashboardController` mapeia a raiz do contexto e interceptava a página React, encaminhando a rota ausente ao JSP de erro que não é empacotado. O pacote inclui as bibliotecas do ZIP, mas omite suas JSPs, configurações de demonstração e `routes.json` original.
+A suíte Vitest da referência React passou com 7 testes. Ela não substitui o teste Chromium das JSPs. O WAR e os clusters de validação são artefatos locais/temporários e não são incluídos no repositório ou no ZIP fonte.
 
-O build executa `npm ci` e `npm run build` com o lockfile e inclui o resultado Vite no WAR. O smoke sobe Tomcat 9.0.124 isolado; confirma que `GET /apo2/` retorna 200 com `div#root`, e que os assets JS e CSS referenciados carregam em 200; chama `GET /apo2/api/health` e valida a resposta real com envelope JSON `{ "status": true, "code": 200, "data": { "service": "apo2-api", "status": "UP" } }`; e confirma que `/apo2/api/consulta-direta` retorna 404. Uma inspeção do WAR também assegura que somente a classe-base do framework, e não seus controllers de demonstração, foi empacotada. O smoke não executa o bundle em um navegador real.
+## Compatibilidade e fronteiras
 
-O Vitest aprovou **2 testes** de estados da página (sucesso e falha seguida de nova tentativa); o cliente de serviço é simulado nesses testes. O código Axios usa caminho relativo `api/health`, apropriado ao contexto `/apo2` e ao proxy de desenvolvimento, mas a chamada a partir do bundle em navegador ainda carece de teste end-to-end.
+O framework recebido usa `javax.servlet`, por isso o projeto depende de Tomcat 9. Tomcat 10 migra para o namespace Jakarta e não é substituto direto. O APO2 não usa a conexão estática compartilhada do framework para as operações de domínio; cada repository abre sua própria conexão PostgreSQL e fecha recursos com `try-with-resources`.
 
-A prova HTTP usa o perfil `pgsql` para impedir o caminho de provisionamento MySQL do exemplo, mas o endpoint health não consulta dados. Essa prova não é evidência de JDBC.
+A configuração de exemplo aponta para perfil `pgsql`; as operações próprias do APO2 recebem parâmetros de conexão por `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD`. O provisionador demonstrativo do ZTF não cria o schema do APO2. A estrutura vem de `database/banco.sql` ou das migrations próprias.
 
-## Probe JDBC/PostgreSQL
+## Redistribuição do framework
 
-O script `backend/scripts/test-postgres.sh` recompila as classes do framework e executa `apo2.PostgresSmokeTest` com `DBConnection.getStaticConnection()`, perfil `pgsql` e driver `postgresql-42.7.4.jar`. A execução foi feita contra PostgreSQL 16.15 em cluster temporário ligado apenas a `127.0.0.1`, sem banco compartilhado.
+O `ProjetoExemplo.zip` local não contém arquivo de licença ou termos de redistribuição identificáveis. O perfil indicado pelo material de exemplo é [cleber-oliveira no GitHub][2]. O projeto público [ZaitTinyFramework-2.0][3] é descrito como PHP e não identifica o ZTF_J2EE Java recebido.
 
-Resultado: conexão JDBC aprovada; INSERT e SELECT com parâmetros aprovados; `ROLLBACK` validado; e `to_regclass` confirmou que a tabela temporária não persistiu após o rollback. O cluster e os arquivos temporários foram parados/removidos ao fim do teste.
+O GitHub explica que a licença de um repositório define permissões de uso e redistribuição [1]. Essa orientação geral não determina eventual acordo acadêmico privado. Por isso, o ZIP fonte do APO2 não inclui framework/JARs e o WAR gerado não é distribuído. É necessária autorização expressa do professor/titular antes de redistribuir as classes do framework ou um binário que as contenha.
 
-**Limites:** foi validado apenas o método estático de conexão do framework. O construtor legado `new DBConnection()` continua MySQL-only. A conexão estática por perfil não constitui pool nem comprova segurança concorrente. O teste não aplicou migração versionada, não criou schema permanente, não validou CRUD do domínio nem a adequação do provisionador do framework ao PostgreSQL.
+## Referências técnicas
 
-## O que permanece pendente
+- [Apache Tomcat 9 Downloads](https://tomcat.apache.org/download-90.cgi)
+- [Documentação Apache Tomcat 9](https://tomcat.apache.org/tomcat-9.0-doc/)
 
-- Definir estratégia de vida útil/pool de conexões e mecanismo/convenção de migrações; executar migração versionada em PostgreSQL vazio.
-- Validar em navegador a execução do bundle React e a chamada Axios real à API Java; ampliar a tela técnica somente após definir contratos dos módulos de domínio.
-- Implementar autenticação, autorização por papel e tenant, histórico e regras do TCC.
-- Revisar e substituir o pepper de exemplo antes de habilitar autenticação; não há segredo de produção no repositório.
+## References
 
-## Referências técnicas externas
-
-[1]: https://tomcat.apache.org/download-90.cgi "Apache Tomcat 9 Downloads"
-[2]: https://tomcat.apache.org/tomcat-9.0-doc/ "Apache Tomcat 9 Documentation"
-[3]: https://downloads.apache.org/tomcat/tomcat-9/v9.0.124/bin/apache-tomcat-9.0.124.tar.gz.sha512 "Apache Tomcat 9.0.124 SHA-512 checksum"
+[1]: https://docs.github.com/articles/licensing-a-repository "Licensing a repository | GitHub Docs"
+[2]: https://github.com/cleber-oliveira "GitHub profile: cleber-oliveira"
+[3]: https://github.com/cleber-oliveira/ZaitTinyFramework-2.0 "ZaitTinyFramework 2.0"
