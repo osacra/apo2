@@ -161,7 +161,17 @@ As telas JSP são exercitadas no navegador pelo `smoke-domain.sh`; os testes Vit
 
 ## Dependência externa e empacotamento
 
-O build exige o ZTF_J2EE recebido separadamente e apontado por `ZTF_FRAMEWORK_HOME`. A cópia local do framework não inclui arquivo de licença ou autorização geral de redistribuição. A orientação geral do [GitHub sobre licenças de repositórios](https://docs.github.com/articles/licensing-a-repository) não resolve a permissão acadêmica específica. O ZIP deste projeto exclui o código-fonte do framework, seus JARs e o WAR gerado, que contém classes compiladas do ZTF. Solicite autorização escrita ao professor/titular antes de incluir esses elementos em uma entrega redistribuível.
+O build exige o ZTF_J2EE recebido separadamente e apontado por `ZTF_FRAMEWORK_HOME`. A cópia local do framework não inclui arquivo de licença ou autorização geral de redistribuição. A orientação geral do [GitHub sobre licenças de repositórios](https://docs.github.com/articles/licensing-a-repository) não resolve a permissão acadêmica específica. O pacote-fonte exclui o código do framework, JARs, classes compiladas e o WAR, que contém classes do ZTF. Solicite autorização escrita ao professor/titular antes de incluir esses elementos em uma entrega redistribuível.
+
+Gere o ZIP a partir do snapshot commitado, com o repositório limpo:
+
+```sh
+scripts/package-source.sh
+# Opcional: informe um destino absoluto fora do repositório.
+scripts/package-source.sh /caminho/fora-do-repositorio/apo2-source.zip
+```
+
+Sem argumento, o script grava `../apo2-source.zip`. Ele inclui arquivos rastreados do projeto, recursos, SQL, documentação e manifestos de dependências. Exclui `.git`, `node_modules`, pastas de build, arquivos com nomes comuns de ambiente/segredos, binários JAR/WAR e caminhos do ZTF. O script valida o ZIP e informa o commit de origem e o SHA-256. Para compilar, obtenha o ZTF_J2EE separadamente e defina `ZTF_FRAMEWORK_HOME`.
 
 ## Integrantes e vídeo
 
