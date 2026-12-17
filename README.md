@@ -175,10 +175,8 @@ Sem argumento, o script grava `../apo2-source.zip`. Ele inclui arquivos rastread
 
 ## Integrantes e vídeo
 
-Preencha os dados confirmados pela equipe e duplique a linha abaixo conforme necessário. Os nomes, prontuários e tarefas não foram informados neste repositório.
+| Integrante          | Prontuário  | 
 
-| Integrante | Prontuário | Tarefas realizadas |
-|---|---|---|
-| `[PREENCHER]` | `[PREENCHER]` | `[PREENCHER]` |
+| `Arthur Sacramento` | `Gu3065421` | 
 
-**Link do vídeo de apresentação:** `[PREENCHER APÓS A GRAVAÇÃO]`
+**Link do vídeo de apresentação:** `https://youtu.be/iwcl_3bwHPI`
